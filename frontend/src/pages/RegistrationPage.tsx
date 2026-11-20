@@ -8,24 +8,49 @@ import {
   UserRound
 } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { Link } from "react-router";
+import { Link, Navigate, useNavigate } from "react-router";
 
+import { useAuth } from "../app/providers/AuthProvider";
 import { MarketingHeader } from "../components/layout/MarketingHeader";
 import { Button } from "../components/ui/Button";
+import { dashboardPathForRole } from "../features/auth/types";
+import { getApiErrorMessage } from "../lib/api";
 
 type AccountType = "shipper" | "agency";
 
 export const RegistrationPage = () => {
   const [accountType, setAccountType] = useState<AccountType>("shipper");
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [formMessage, setFormMessage] = useState<string | null>(null);
+  const { isSessionLoading, register, user } = useAuth();
+  const navigate = useNavigate();
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  if (!isSessionLoading && user) {
+    return <Navigate replace to={dashboardPathForRole(user.role)} />;
+  }
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    const formData = new FormData(event.currentTarget);
+    setFormMessage(null);
+
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const fullName = formData.get("fullName");
+    const email = formData.get("email");
     const password = formData.get("password");
     const confirmPassword = formData.get("confirmPassword");
+
+    if (
+      typeof fullName !== "string" ||
+      typeof email !== "string" ||
+      typeof password !== "string" ||
+      typeof confirmPassword !== "string"
+    ) {
+      setFormMessage("Please complete every required field.");
+      return;
+    }
 
     if (password !== confirmPassword) {
       setFormMessage(
@@ -34,9 +59,29 @@ export const RegistrationPage = () => {
       return;
     }
 
-    setFormMessage(
-      "Registration will be connected in Stage 3. No account has been created and no details have been saved."
-    );
+    setIsSubmitting(true);
+
+    try {
+      const authentication = await register({
+        email: email.trim(),
+        fullName: fullName.trim(),
+        password,
+        role: accountType
+      });
+
+      form.reset();
+      setAccountType("shipper");
+      navigate(dashboardPathForRole(authentication.user.role), { replace: true });
+    } catch (error) {
+      setFormMessage(
+        getApiErrorMessage(
+          error,
+          "We could not create your account. Please try again."
+        )
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -115,8 +160,8 @@ export const RegistrationPage = () => {
             </h2>
 
             <p className="mt-3 text-sm leading-6 text-movenet-muted">
-              Set up the interface details now. Secure account creation will be
-              connected in Stage 3.
+              Create a secure account as a shipper or transport agency to
+              access your MoveNet workspace.
             </p>
 
             <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
@@ -232,9 +277,9 @@ export const RegistrationPage = () => {
                       autoComplete="new-password"
                       className="w-full rounded-xl border border-movenet-border bg-white px-4 py-3 pr-12 text-sm text-movenet-text shadow-sm transition placeholder:text-movenet-muted/70 focus:border-movenet-emerald focus:outline-none"
                       id="password"
-                      minLength={8}
+                      minLength={12}
                       name="password"
-                      placeholder="At least 8 characters"
+                      placeholder="At least 12 characters"
                       required
                       type={isPasswordVisible ? "text" : "password"}
                     />
@@ -269,7 +314,7 @@ export const RegistrationPage = () => {
                     autoComplete="new-password"
                     className="w-full rounded-xl border border-movenet-border bg-white px-4 py-3 text-sm text-movenet-text shadow-sm transition placeholder:text-movenet-muted/70 focus:border-movenet-emerald focus:outline-none"
                     id="confirmPassword"
-                    minLength={8}
+                    minLength={12}
                     name="confirmPassword"
                     placeholder="Repeat your password"
                     required
@@ -278,28 +323,22 @@ export const RegistrationPage = () => {
                 </div>
               </div>
 
-              <label className="flex items-start gap-3 text-sm leading-6 text-movenet-muted">
-                <input
-                  className="mt-1 size-4 rounded border-movenet-border accent-movenet-emerald"
-                  name="previewAcknowledgement"
-                  required
-                  type="checkbox"
-                />
-                I understand this Stage 2 preview cannot create a real account
-                yet.
-              </label>
-
               {formMessage ? (
                 <p
-                  aria-live="polite"
-                  className="rounded-xl border border-movenet-border bg-movenet-mint px-4 py-3 text-sm leading-6 text-movenet-forest"
+                  aria-live="assertive"
+                  className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-800"
+                  role="alert"
                 >
                   {formMessage}
                 </p>
               ) : null}
 
-              <Button className="w-full" type="submit">
-                Create account
+              <Button
+                className="w-full"
+                disabled={isSessionLoading || isSubmitting}
+                type="submit"
+              >
+                {isSubmitting ? "Creating account…" : "Create account"}
                 <ArrowRight aria-hidden="true" className="size-4" />
               </Button>
             </form>

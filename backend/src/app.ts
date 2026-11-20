@@ -3,15 +3,35 @@ import express, {
   type Request,
   type Response
 } from "express";
+import cors from "cors";
 
 import { env } from "./config/env.js";
 import { checkPostgresConnection } from "./integrations/postgres/client.js";
 import { checkRedisConnection } from "./integrations/redis/client.js";
+import { agencyRouter } from "./modules/agencies/agency.routes.js";
+import { availabilityRouter } from "./modules/availability/availability.routes.js";
+import { authRouter } from "./modules/auth/auth.routes.js";
+import { driverRouter } from "./modules/drivers/driver.routes.js";
+import { truckRouter } from "./modules/trucks/truck.routes.js";
+import { isAppError } from "./shared/errors/app-error.js";
 
 export const createApp = () => {
   const app = express();
 
   app.disable("x-powered-by");
+  app.use(
+    cors({
+      origin: (origin, callback) => {
+        const isSameOriginRequest = origin === undefined;
+        const isTrustedBrowserOrigin = origin === env.FRONTEND_ORIGIN;
+
+        callback(null, isSameOriginRequest || isTrustedBrowserOrigin);
+      },
+      credentials: true,
+      methods: ["GET", "POST", "PATCH"],
+      allowedHeaders: ["Authorization", "Content-Type"]
+    })
+  );
   app.use(express.json({ limit: "1mb" }));
 
   app.get(
@@ -28,6 +48,12 @@ export const createApp = () => {
       });
     }
   );
+
+  app.use("/api/v1/auth", authRouter);
+  app.use("/api/v1/agencies", agencyRouter);
+  app.use("/api/v1/availability", availabilityRouter);
+  app.use("/api/v1/drivers", driverRouter);
+  app.use("/api/v1/trucks", truckRouter);
 
   app.get(
     "/api/v1/health/dependencies",
@@ -89,6 +115,18 @@ export const createApp = () => {
     response,
     _next
   ) => {
+    if (isAppError(error)) {
+      response.status(error.statusCode).json({
+        success: false,
+        error: {
+          code: error.code,
+          message: error.message,
+          ...(error.details ? { details: error.details } : {})
+        }
+      });
+      return;
+    }
+
     console.error({
       event: "unhandled_error",
       method: request.method,
@@ -96,18 +134,11 @@ export const createApp = () => {
       error: error instanceof Error ? error.message : "Unknown error"
     });
 
-    const message =
-      env.NODE_ENV === "production"
-        ? "An unexpected error occurred."
-        : error instanceof Error
-          ? error.message
-          : "An unexpected error occurred.";
-
     response.status(500).json({
       success: false,
       error: {
         code: "INTERNAL_SERVER_ERROR",
-        message
+        message: "An unexpected error occurred."
       }
     });
   };

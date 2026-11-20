@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router";
 
+import { ProtectedRoute } from "./features/auth/ProtectedRoute";
 import { DashboardPreviewPage } from "./pages/DashboardPreviewPage";
 import { MarketingFooter } from "./components/layout/MarketingFooter";
 import { MarketingHeader } from "./components/layout/MarketingHeader";
@@ -396,18 +397,24 @@ const App = () => {
         <Route element={<MarketingPage kind="about" />} path="/about" />
         <Route element={<LoginPage />} path="/login" />
         <Route element={<RegistrationPage />} path="/register" />
-        <Route
-          element={<DashboardPreviewPage role="shipper" />}
-          path="/dashboard/shipper"
-        />
-        <Route
-          element={<DashboardPreviewPage role="agency" />}
-          path="/dashboard/agency"
-        />
-        <Route
-          element={<DashboardPreviewPage role="admin" />}
-          path="/dashboard/admin"
-        />
+        <Route element={<ProtectedRoute allowedRoles={["SHIPPER"]} />}>
+          <Route
+            element={<DashboardPreviewPage role="shipper" />}
+            path="/dashboard/shipper"
+          />
+        </Route>
+        <Route element={<ProtectedRoute allowedRoles={["AGENCY"]} />}>
+          <Route
+            element={<DashboardPreviewPage role="agency" />}
+            path="/dashboard/agency"
+          />
+        </Route>
+        <Route element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
+          <Route
+            element={<DashboardPreviewPage role="admin" />}
+            path="/dashboard/admin"
+          />
+        </Route>
         <Route element={<Navigate replace to="/" />} path="*" />
       </Routes>
     </BrowserRouter>

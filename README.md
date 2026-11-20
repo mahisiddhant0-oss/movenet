@@ -14,10 +14,25 @@ journeys.
 - **Stage 2 — Premium frontend foundation:** complete and reviewed.
   - Batches 1–5 are implemented.
   - Frontend TypeScript checking and the production build pass locally.
+- **Stage 3 — Authentication and authorization:** complete and verified locally.
+  - Real registration, login, JWT authentication, role checks, refresh-session
+    rotation, protected routes, and logout are implemented.
+  - Backend integration tests, frontend production build, and local browser-flow
+    verification passed.
+- **Stage 4 — Database and core marketplace:** in progress.
+  - Batch 1 adds database-backed, agency-owned transport-provider profiles with
+    secure create, read, and update APIs.
+  - Batch 2 adds agency-owned truck registration, fleet listing, scoped truck
+    retrieval/editing, status-based retirement, and pagination.
+  - Batch 3 adds agency-owned driver management, scoped retrieval and editing,
+    licence-expiry validation, safe status deactivation, and pagination.
+  - Batch 4 adds published truck-availability windows with agency ownership, optional
+    active-driver assignment, and database-enforced overlap prevention.
+  - Loads and dashboard integration remain planned for later Stage 4 batches.
 
-MoveNet is not yet a live logistics marketplace. Authentication, database-backed
-users, loads, matching, offers, bookings, and production deployment are planned for
-later stages.
+MoveNet is not yet a live logistics marketplace. Secure accounts and database-backed
+users are implemented; loads, matching, offers, bookings, and production deployment
+remain planned for later stages.
 
 ## What is implemented
 
@@ -33,14 +48,18 @@ later stages.
   - `/solutions/shippers` — shipper-focused product direction
   - `/solutions/agencies` — transport-agency-focused product direction
   - `/about` — project context and local-only contact preview
-  - `/login` — UI-only sign-in screen
-  - `/register` — UI-only registration screen
-- Responsive role-specific dashboard previews for shippers, transport agencies, and
-  administrators, built with a reusable dashboard shell.
+  - `/login` — real sign-in screen
+  - `/register` — real shipper or transport-agency registration screen
+- Protected, responsive role-specific dashboard shells for shippers, transport
+  agencies, and administrators, built with a reusable dashboard layout.
 - Reusable `FormField`, `StatusBadge`, generic `DataTable`, `Modal`, `Toast`, loading
   skeleton, loading, empty, and error components for future API-driven views.
-- Native form validation, password visibility controls, and clear UI messaging that
-  no credentials are sent or stored yet.
+- Native form validation, password visibility controls, safe error messages, and
+  browser-side role routing.
+- In-memory access tokens only. The frontend never stores an access token or refresh
+  token in local or session storage; the browser sends the HttpOnly refresh cookie.
+- Browser session restoration coordinates refresh-token rotation across tabs with the
+  Web Locks API and uses non-sensitive lease metadata as a fallback.
 
 ### Backend and local infrastructure foundation
 
@@ -49,6 +68,33 @@ later stages.
 - `GET /api/v1/health/dependencies` PostgreSQL/PostGIS and Redis connectivity check.
 - PostgreSQL 18 with PostGIS 3.7 through Docker Compose.
 - Redis 8 through Docker Compose.
+- Prisma 7 configuration, generated client, and versioned `users` identity migration
+  with user roles and account status.
+- Versioned `refresh_sessions` migration with token-family, expiry, and revocation
+  fields. Only a SHA-256 hash of each opaque refresh token is stored.
+- Real authentication endpoints for registration, login, refresh, logout, and current
+  user lookup. Passwords use Argon2id hashing, access tokens use signed JWTs, and
+  protected requests load the user's current role and status from PostgreSQL.
+- Registration creates the durable user and the initial refresh session in one
+  PostgreSQL transaction, preventing a partial account if session creation fails.
+- Versioned Prisma migration for one agency profile per agency account, with a
+  pending/verified/rejected verification state separate from account status.
+- Agency-profile API endpoints that derive ownership from the authenticated user and
+  reject client-controlled ownership or verification fields.
+- Versioned truck migrations with agency ownership, normalized globally unique
+  registration numbers, integer payload capacity, operational status, and a
+  database-level positive-capacity check.
+- Scoped truck APIs for registration, paginated fleet listing, retrieval, and updates.
+  Trucks are retired through their status rather than hard-deleted, preserving the
+  lifecycle boundary needed for future availability and booking records.
+- Versioned driver migration and secure agency-owned driver APIs. Licence numbers are
+  normalized and globally unique; expired licences and client-controlled agency IDs are
+  rejected. Drivers are deactivated by status rather than hard-deleted.
+- Vitest and Supertest authentication, agency-profile, truck, and driver integration
+  tests using a separate local test database.
+- Published truck-availability APIs with timezone-aware start/end windows, optional
+  active-driver assignment, status-based cancellation, and PostgreSQL exclusion
+  constraints that prevent overlapping published truck or driver schedules.
 - Strict TypeScript checks for frontend and backend.
 
 ## Technology stack
@@ -60,8 +106,8 @@ later stages.
 | Database | PostgreSQL, PostGIS, `pg` |
 | Cache | Redis |
 | Local infrastructure | Docker Compose |
-| Planned data access | Prisma plus parameterized PostgreSQL queries for advanced PostGIS work |
-| Planned testing | Vitest and Supertest |
+| Data access | Prisma for identity and future relational data; parameterized PostgreSQL queries for advanced PostGIS work |
+| Testing | Vitest and Supertest for authentication, agency-profile, truck, and driver integration tests; broader test coverage is planned |
 
 ## Local setup
 
@@ -78,12 +124,19 @@ The project has been verified with Node.js `22.23.4`.
 docker compose up -d
 ```
 
+MoveNet's PostgreSQL service is exposed on `localhost:5433` because `5432` is often
+already occupied by another local project. Redis remains on `localhost:6379`.
+
 ### 2. Configure and start the backend
 
 ```bash
 cd backend
 cp .env.example .env
+# Generate a local JWT secret and replace the placeholder in .env.
+openssl rand -hex 32
 npm install
+npm run prisma:generate
+npm run prisma:deploy
 npm run typecheck
 npm run dev
 ```
@@ -96,6 +149,7 @@ Open another terminal:
 
 ```bash
 cd frontend
+cp .env.example .env
 npm install
 npm run typecheck
 npm run dev
@@ -112,11 +166,11 @@ The frontend runs at `http://localhost:5173`.
 | `http://localhost:5173/solutions/shippers` | Shipper solution direction page |
 | `http://localhost:5173/solutions/agencies` | Transport agency solution direction page |
 | `http://localhost:5173/about` | Project context and local-only contact preview |
-| `http://localhost:5173/login` | UI-only sign-in preview |
-| `http://localhost:5173/register` | UI-only registration preview |
-| `http://localhost:5173/dashboard/shipper` | Shipper dashboard shell preview |
-| `http://localhost:5173/dashboard/agency` | Transport agency dashboard shell preview |
-| `http://localhost:5173/dashboard/admin` | Admin dashboard shell preview |
+| `http://localhost:5173/login` | Sign-in screen |
+| `http://localhost:5173/register` | Shipper or transport-agency registration screen |
+| `http://localhost:5173/dashboard/shipper` | Protected shipper dashboard shell |
+| `http://localhost:5173/dashboard/agency` | Protected transport-agency dashboard shell |
+| `http://localhost:5173/dashboard/admin` | Protected administrator dashboard shell |
 | `http://localhost:4000/api/v1/health` | API health response |
 | `http://localhost:4000/api/v1/health/dependencies` | PostgreSQL/PostGIS and Redis health response |
 
@@ -132,10 +186,16 @@ npm run build
 
 cd ../backend
 npm run typecheck
+npm run test:auth
+npm run test:agencies
+npm run test:trucks
+npm run test:drivers
+npm run test:availability
+npm run build
 ```
 
-The production frontend build validates the Stage 2 source. It does not mean that
-authentication or marketplace workflows are implemented.
+The Stage 3 integration suite prepares and migrates a separate `movenet_test`
+database. It must never use the development `movenet` database for test cleanup.
 
 ## Project structure
 
@@ -145,6 +205,8 @@ authentication or marketplace workflows are implemented.
 ├── frontend/
 │   └── src/
 │       ├── components/      # Reusable UI and layout components
+│       ├── features/auth/   # Auth API calls, types, and protected routes
+│       ├── app/providers/   # React authentication state provider
 │       ├── pages/           # Public and authentication-screen routes
 │       └── styles/          # Tailwind design tokens and global styles
 ├── docker-compose.yml       # Local PostgreSQL/PostGIS and Redis services
@@ -154,16 +216,28 @@ authentication or marketplace workflows are implemented.
 
 ## Important implementation boundaries
 
-- The login and registration pages are **frontend previews only**.
-- No password is sent to the backend, saved in browser storage, or logged.
-- Dashboard pages are **not protected routes** yet and intentionally show no live
-  shipment, fleet, revenue, or user data.
+- Login and registration call the real local API. Passwords are sent only over the
+  configured API request, never saved in browser storage, and never logged by the
+  application.
+- Dashboard routes are protected in the browser for user experience. The Express API
+  remains the authorization authority and verifies the current account state from the
+  database on protected requests.
+- Dashboard pages intentionally show no live shipment, fleet, revenue, or user data
+  beyond the authenticated account name. The agency-profile, truck, and driver APIs
+  are ready, but their dashboard forms will be added in a later Stage 4 batch.
 - The About-page contact experience is a **local preview**: it does not send or store
   a message.
 - Public workflow and solution pages describe planned functionality, not live
   marketplace activity or results.
-- Argon2id password hashing, JWT access tokens, role-based authorization, and real
-  account creation begin in Stage 3.
+- Public registration supports only shipper and agency roles. Administrator accounts
+  have no public registration path.
+- Access tokens are short-lived and kept only in React memory. A separate opaque,
+  rotating refresh token is sent in an HttpOnly, `SameSite=Lax` cookie and stored only
+  as a hash in PostgreSQL.
+- Agency-profile, truck, driver, and availability ownership are enforced now.
+  Availability currently uses human-readable location labels only; PostGIS location
+  data and routing remain planned for Stage 5. Loads, offers, and bookings do not yet
+  exist, so their resource-level ownership checks remain future work.
 - PostgreSQL is planned as the source of truth for future bookings; Redis will not be
   used as booking authority.
 - Route matching, Google Maps integration, and PostGIS proximity logic are not
@@ -173,6 +247,7 @@ authentication or marketplace workflows are implemented.
 
 - [Technical explanation and interview notes](EXPLANATION.md)
 - [Development plan and architecture roadmap](PLANNING.md)
+- [Postman API collection](postman/MoveNet%20Authentication.postman_collection.json)
 
 ## Notes
 
@@ -180,5 +255,5 @@ authentication or marketplace workflows are implemented.
 - Local `.env` files, `node_modules`, build output, and the private LinkedIn posting
   plan are excluded from Git.
 - Deployment is not complete. A future hosted frontend must include an SPA rewrite so
-  direct visits to every React route—including public pages, authentication previews,
-  and dashboard previews—resolve to the React application.
+  direct visits to every React route—including public pages, authentication pages,
+  and protected dashboard shells—resolve to the React application.

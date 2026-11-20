@@ -1,0 +1,487 @@
+{
+  "info": {
+    "_postman_id": "0de311b4-0b44-4e71-9583-6a9cbeee7ab0",
+    "name": "MoveNet API",
+    "description": "Local development collection for the MoveNet authentication, agency-profile, and truck APIs. Do not add real production credentials or tokens to this file. After registration or login, copy the returned accessToken into the local access_token collection variable when testing protected requests. Postman manages the HttpOnly refresh cookie in its cookie jar for localhost.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:4000/api/v1",
+      "type": "string"
+    },
+    {
+      "key": "access_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "truck_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "driver_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "availability_id",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Application health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/health"
+          },
+          "response": []
+        },
+        {
+          "name": "Dependency health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/health/dependencies"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Register shipper or agency",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Local Test User\",\n  \"email\": \"replace-with-a-unique-local-email@example.test\",\n  \"password\": \"replace-with-a-12-character-minimum-password\",\n  \"role\": \"shipper\"\n}"
+            },
+            "url": "{{base_url}}/auth/register",
+            "description": "Only shipper and agency roles are allowed through public registration. The response returns an accessToken and sets an HttpOnly refresh cookie."
+          },
+          "response": []
+        },
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"replace-with-your-local-test-email@example.test\",\n  \"password\": \"replace-with-your-local-test-password\"\n}"
+            },
+            "url": "{{base_url}}/auth/login",
+            "description": "The same generic 401 response is returned for an unknown email and an incorrect password."
+          },
+          "response": []
+        },
+        {
+          "name": "Refresh session",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/auth/refresh",
+            "description": "Requires the HttpOnly refresh cookie set by register or login. Each successful request rotates the session token."
+          },
+          "response": []
+        },
+        {
+          "name": "Current authenticated user",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/auth/me",
+            "description": "Paste a fresh local access token into the access_token collection variable before calling this request."
+          },
+          "response": []
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/auth/logout",
+            "description": "Requires the refresh cookie. A successful response is 204 and clears the browser/client session cookie."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Agency profile",
+      "description": "These endpoints require an access token from an account registered with the agency role. Profile ownership is derived from that token; owner and verification fields are intentionally not accepted in request bodies.",
+      "item": [
+        {
+          "name": "Create my agency profile",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"businessName\": \"Example Transport Services\",\n  \"contactPhone\": \"+91 98765 43210\",\n  \"description\": \"Local development agency profile.\"\n}"
+            },
+            "url": "{{base_url}}/agencies",
+            "description": "Creates one profile for the authenticated agency account. A second create request returns 409."
+          },
+          "response": []
+        },
+        {
+          "name": "Get my agency profile",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/agencies/me",
+            "description": "Returns only the agency profile owned by the authenticated agency account."
+          },
+          "response": []
+        },
+        {
+          "name": "Update my agency profile",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"businessName\": \"Example Transport Services Pvt. Ltd.\",\n  \"description\": null\n}"
+            },
+            "url": "{{base_url}}/agencies/me",
+            "description": "Updates safe profile fields. Send description: null to remove an existing description."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Trucks",
+      "description": "These endpoints require a current agency account with an existing agency profile. Truck ownership is derived from the account's agency. Save a response truck id in the local truck_id collection variable before using the single-truck requests.",
+      "item": [
+        {
+          "name": "Register a truck",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"registrationNumber\": \"UK 07 CA 1234\",\n  \"bodyType\": \"container\",\n  \"capacityKg\": 15000\n}"
+            },
+            "url": "{{base_url}}/trucks",
+            "description": "The API normalizes the registration number before storing it and creates the truck with ACTIVE status. bodyType must be open_body, container, flatbed, tanker, refrigerated, or other."
+          },
+          "response": []
+        },
+        {
+          "name": "List my trucks",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/trucks?page=1&pageSize=20",
+            "description": "Returns a paginated fleet belonging only to the authenticated agency. Optional status values are active, inactive, maintenance, and retired."
+          },
+          "response": []
+        },
+        {
+          "name": "Get my truck",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/trucks/{{truck_id}}",
+            "description": "Returns the selected truck only when it belongs to the authenticated agency."
+          },
+          "response": []
+        },
+        {
+          "name": "Update or retire my truck",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"retired\"\n}"
+            },
+            "url": "{{base_url}}/trucks/{{truck_id}}",
+            "description": "Use a status update instead of deleting a truck. This preserves the lifecycle boundary required before future availability and booking records reference the vehicle."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Drivers",
+      "description": "These endpoints require a current agency account with an existing agency profile. Driver ownership is derived from the account's agency. Save a response driver id in the local driver_id collection variable before using the single-driver requests.",
+      "item": [
+        {
+          "name": "Create a driver",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Aarav Sharma\",\n  \"phone\": \"+91 98765 43210\",\n  \"licenseNumber\": \"DL 1420 123456\",\n  \"licenseExpiresAt\": \"2031-12-31\"\n}"
+            },
+            "url": "{{base_url}}/drivers",
+            "description": "Creates an ACTIVE driver for the authenticated agency. The licence number is normalized and must be globally unique; licenceExpiresAt must be a non-expired YYYY-MM-DD date."
+          },
+          "response": []
+        },
+        {
+          "name": "List my drivers",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/drivers?page=1&pageSize=20",
+            "description": "Returns drivers belonging only to the authenticated agency. Optional status values are active and inactive."
+          },
+          "response": []
+        },
+        {
+          "name": "Get my driver",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/drivers/{{driver_id}}",
+            "description": "Returns the selected driver only when it belongs to the authenticated agency."
+          },
+          "response": []
+        },
+        {
+          "name": "Update or deactivate my driver",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"inactive\"\n}"
+            },
+            "url": "{{base_url}}/drivers/{{driver_id}}",
+            "description": "Use a status update instead of deleting a driver. This preserves the lifecycle boundary required for future availability and shipment history."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Truck availability",
+      "description": "These endpoints require a current agency account with an existing agency profile and an active agency-owned truck. Availability uses location labels only until the Stage 5 geospatial model is implemented. Save a response id in availability_id before using single-record requests.",
+      "item": [
+        {
+          "name": "Publish availability",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{access_token}}", "type": "string" }] },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"truckId\": \"{{truck_id}}\",\n  \"driverId\": \"{{driver_id}}\",\n  \"originLabel\": \"Dehradun, Uttarakhand\",\n  \"destinationLabel\": \"Guwahati, Assam\",\n  \"availableFrom\": \"2027-01-10T08:00:00.000Z\",\n  \"availableUntil\": \"2027-01-10T16:00:00.000Z\"\n}" },
+            "url": "{{base_url}}/availability",
+            "description": "Creates a published availability. Overlapping published windows for the same truck or assigned driver return 409. driverId is optional."
+          },
+          "response": []
+        },
+        {
+          "name": "List my availability",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{access_token}}", "type": "string" }] },
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/availability?page=1&pageSize=20&status=published",
+            "description": "Returns a bounded, agency-scoped list. Status is published or cancelled."
+          },
+          "response": []
+        },
+        {
+          "name": "Get my availability",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{access_token}}", "type": "string" }] },
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/availability/{{availability_id}}",
+            "description": "Returns the availability only when it belongs to the authenticated agency."
+          },
+          "response": []
+        },
+        {
+          "name": "Cancel my availability",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{access_token}}", "type": "string" }] },
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"cancelled\"\n}" },
+            "url": "{{base_url}}/availability/{{availability_id}}",
+            "description": "Cancels rather than deletes the availability, preserving a future booking/history boundary."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

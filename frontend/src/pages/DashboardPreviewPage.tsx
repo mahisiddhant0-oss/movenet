@@ -161,6 +161,9 @@ type DashboardPreviewPageProps = {
 export const DashboardPreviewPage = ({ role }: DashboardPreviewPageProps) => {
   const [previewState, setPreviewState] = useState<PreviewState>("empty");
   const config = dashboardConfigs[role];
+  const roleNavigationItems = navigationItems.filter(
+    (item) => item.to === `/dashboard/${role}`
+  );
 
   const renderDataState = () => {
     if (previewState === "loading") {
@@ -194,9 +197,9 @@ export const DashboardPreviewPage = ({ role }: DashboardPreviewPageProps) => {
 
   return (
     <DashboardShell
-      navigationItems={navigationItems}
+      navigationItems={roleNavigationItems}
       roleLabel={config.roleLabel}
-      title="MoveNet dashboard preview"
+      title="MoveNet workspace"
     >
       <section aria-labelledby="dashboard-preview-heading">
         <div className="flex flex-col justify-between gap-6 rounded-3xl border border-movenet-border bg-white p-7 shadow-sm sm:p-8 lg:flex-row lg:items-end">

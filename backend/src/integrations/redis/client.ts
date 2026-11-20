@@ -21,3 +21,9 @@ export const checkRedisConnection = async (): Promise<string> => {
 
   return redisClient.ping();
 };
+
+export const disconnectRedis = async (): Promise<void> => {
+  if (redisClient.isOpen) {
+    await redisClient.quit();
+  }
+};

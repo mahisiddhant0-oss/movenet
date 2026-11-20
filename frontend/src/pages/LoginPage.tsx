@@ -7,21 +7,87 @@ import {
   ShieldCheck
 } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { Link } from "react-router";
+import { Link, Navigate, useLocation, useNavigate } from "react-router";
 
+import { useAuth } from "../app/providers/AuthProvider";
 import { MarketingHeader } from "../components/layout/MarketingHeader";
 import { Button } from "../components/ui/Button";
+import { getApiErrorMessage } from "../lib/api";
+import { dashboardPathForRole } from "../features/auth/types";
+
+type LoginLocationState = {
+  from?: unknown;
+};
+
+const getPostLoginPath = (
+  state: LoginLocationState | null,
+  fallbackPath: string
+): string => {
+  const requestedPath = state?.from;
+
+  if (
+    typeof requestedPath === "string" &&
+    requestedPath.startsWith("/") &&
+    !requestedPath.startsWith("//")
+  ) {
+    return requestedPath;
+  }
+
+  return fallbackPath;
+};
 
 export const LoginPage = () => {
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [formMessage, setFormMessage] = useState<string | null>(null);
+  const { isSessionLoading, login, user } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  if (!isSessionLoading && user) {
+    return <Navigate replace to={dashboardPathForRole(user.role)} />;
+  }
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    setFormMessage(null);
 
-    setFormMessage(
-      "Authentication will be connected in Stage 3. No sign-in request has been sent and no details have been stored."
-    );
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const email = formData.get("email");
+    const password = formData.get("password");
+
+    if (typeof email !== "string" || typeof password !== "string") {
+      setFormMessage("Please enter your email address and password.");
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      const authentication = await login({
+        email: email.trim(),
+        password
+      });
+
+      form.reset();
+      navigate(
+        getPostLoginPath(
+          location.state as LoginLocationState | null,
+          dashboardPathForRole(authentication.user.role)
+        ),
+        { replace: true }
+      );
+    } catch (error) {
+      setFormMessage(
+        getApiErrorMessage(
+          error,
+          "We could not sign you in. Please try again."
+        )
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -76,7 +142,7 @@ export const LoginPage = () => {
                 className="mt-0.5 size-5 shrink-0 text-movenet-mint"
               />
               <p className="text-sm text-movenet-mint/90">
-                Secure authentication arrives in Stage 3.
+                Secure authentication protects every session.
               </p>
             </div>
           </div>
@@ -93,7 +159,8 @@ export const LoginPage = () => {
             </h2>
 
             <p className="mt-3 text-sm leading-6 text-movenet-muted">
-              Use your work email when secure account access becomes available.
+              Sign in with the work email and password you used to create your
+              MoveNet account.
             </p>
 
             <form className="mt-9 space-y-5" onSubmit={handleSubmit}>
@@ -155,15 +222,20 @@ export const LoginPage = () => {
 
               {formMessage ? (
                 <p
-                  aria-live="polite"
-                  className="rounded-xl border border-movenet-border bg-movenet-mint px-4 py-3 text-sm leading-6 text-movenet-forest"
+                  aria-live="assertive"
+                  className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-800"
+                  role="alert"
                 >
                   {formMessage}
                 </p>
               ) : null}
 
-              <Button className="w-full" type="submit">
-                Sign in to MoveNet
+              <Button
+                className="w-full"
+                disabled={isSessionLoading || isSubmitting}
+                type="submit"
+              >
+                {isSubmitting ? "Signing in…" : "Sign in to MoveNet"}
                 <ArrowRight aria-hidden="true" className="size-4" />
               </Button>
             </form>
@@ -179,8 +251,8 @@ export const LoginPage = () => {
             </p>
 
             <p className="mt-8 rounded-xl bg-white px-4 py-3 text-center text-xs leading-5 text-movenet-muted shadow-sm">
-              This is a Stage 2 interface preview. Authentication, password
-              hashing, and secure sessions will be implemented in Stage 3.
+              Passwords are protected with Argon2id. Your session uses a
+              short-lived access token and a secure HttpOnly refresh cookie.
             </p>
           </div>
         </section>

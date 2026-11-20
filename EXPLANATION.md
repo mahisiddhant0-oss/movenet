@@ -1,8 +1,8 @@
 # MoveNet — Living Technical Explanation
 
-> **Implementation status:** Stages 1 and 2 are complete and verified locally. Stage
-> 2 includes Batches 1–5, passed the frontend TypeScript check and production build,
-> and was visually reviewed by the project owner. This document separates verified
+> **Implementation status:** Stages 1, 2, and 3 are complete and verified locally.
+> Stage 4 is in progress: Batches 1–4 deliver agency-profile persistence, secure
+> truck fleet and driver APIs, and conflict-safe availability with ownership rules. This document separates verified
 > implementation from future design so the project is described truthfully in
 > interviews, portfolios, and LinkedIn posts.
 
@@ -53,15 +53,15 @@ The intended workflow is:
 |---|---|---|
 | Frontend | React, TypeScript, Vite | Implemented foundation and public routes |
 | Styling | Tailwind CSS | Implemented tokens, responsive layout, and reusable UI styling |
-| Navigation | React Router | Implemented public, authentication-preview, and dashboard-preview routes |
+| Navigation | React Router | Implemented public routes, protected dashboards, and role-aware redirects |
 | Icons | Lucide React | Implemented accessible interface icons |
-| Backend | Node.js, Express, TypeScript | Implemented API foundation and health endpoints |
-| Validation | Zod | Installed for backend request-boundary validation work |
-| Database | PostgreSQL + PostGIS | Local services verified; schema work is planned for Stage 4 |
+| Backend | Node.js, Express, TypeScript | Implemented health, authentication, agency-profile, truck, and driver API modules |
+| Validation | Zod | Implemented registration, agency-profile, truck, and driver request validation |
+| Database | PostgreSQL + PostGIS | Local services verified; user, refresh-session, agency-profile, truck, and driver schemas are migrated; remaining marketplace entities are planned for later Stage 4 batches |
 | Cache | Redis | Local service verified; caching and rate limits are planned for Stage 8 |
-| Data access | Prisma + parameterized SQL | Planned; Prisma schema has not been created yet |
+| Data access | Prisma + parameterized SQL | Prisma 7 now owns user identity data; parameterized SQL remains planned for advanced PostGIS work |
 | Routing data | Google Maps adapter plus mock adapter | Planned for Stage 5 |
-| Testing | Vitest and Supertest | Planned for later stages |
+| Testing | Vitest and Supertest | Implemented authentication, agency-profile, truck, and driver integration tests against a separate local test database |
 | Infrastructure | Docker Compose | Implemented for local PostgreSQL/PostGIS and Redis |
 
 ### Why this stack
@@ -99,17 +99,23 @@ flowchart TD
 ### Current request path
 
 The frontend currently has browser routes for the landing page; workflow, shipper,
-agency, and about pages; login and registration previews; and role-specific dashboard
-previews for shippers, transport agencies, and administrators. Login and registration
-forms do not contact the API yet. Dashboard pages show reusable interface states but
-no live backend data.
+agency, and about pages; real login and registration; and protected role-specific
+dashboard shells. Registration and login call the Express API. The frontend keeps the
+access token in memory only and uses the browser's HttpOnly cookie for refresh-session
+restoration. Dashboard pages show reusable interface states but no marketplace data.
 
 The About-page contact form is a local interaction preview only: it shows an honest
 notice that no message was sent or stored. Public workflow and solution copy describes
 planned capabilities and does not claim active matching, booking, or optimization.
 
-The existing backend exposes health endpoints. The dependency health endpoint checks
-that the API can reach PostgreSQL/PostGIS and Redis.
+The existing backend exposes health endpoints plus `auth`, `agencies`, and `trucks`
+modules.
+Authentication routes validate request input, hash passwords, issue and verify
+short-lived access tokens, manage refresh sessions, and return safe client errors. The
+agency module lets an authenticated agency create, read, and update only its own
+profile. The truck module lets that agency register, list, retrieve, and edit only its
+own fleet. The dependency health endpoint checks that the API can reach
+PostgreSQL/PostGIS and Redis.
 
 ### Planned request path
 
@@ -121,14 +127,53 @@ checks.
 
 ## 6. Database architecture
 
-The Stage 4 database design is planned around normalized relationships:
+### Current identity, agency, and fleet foundation
+
+Stage 3 contains deliberately narrow, migrated Prisma `User` and `RefreshSession`
+models. `User` stores a UUID, full name, normalized email protected by a unique
+constraint, password-hash field, role, status, and audit timestamps. `RefreshSession`
+belongs to a user and stores only a SHA-256 hash of a random opaque refresh token,
+its family identifier, expiry, revocation timestamp, and audit timestamps. The raw
+refresh token never appears in PostgreSQL.
+
+Stage 4 Batch 1 adds the migrated `Agency` model. It has a UUID, a required business
+name and contact phone, an optional description, an independent verification status,
+and audit timestamps. Its `ownerUserId` is unique and references `User`, enforcing one
+profile per agency account. The foreign key uses `ON DELETE RESTRICT`, so an owner
+cannot be deleted silently while an agency profile still exists. Agency verification
+is intentionally separate from `User.status`: a verified business could later have a
+suspended account, and an active account can still be awaiting verification.
+
+Stage 4 Batch 2 adds the migrated `Truck` model. A truck belongs to exactly one
+agency through a restrictive foreign key and records a normalized unique registration
+number, a body type, an integer payload capacity in kilograms, an operational status,
+and audit timestamps. The database rejects non-positive capacities with a `CHECK`
+constraint. Trucks can be marked `RETIRED` instead of being hard-deleted, which gives
+future availability, offer, and booking records a stable lifecycle boundary.
+
+Stage 4 Batch 3 adds the migrated `Driver` model. A driver belongs to exactly one
+agency through a restrictive foreign key and records a name, phone number, normalized
+globally unique licence number, licence-expiry date, active/inactive status, and audit
+timestamps. The API enforces that an expiry date is a real, non-expired UTC calendar
+date. A dynamic `CURRENT_DATE` database check is intentionally not used because
+PostgreSQL check expressions must be immutable; any future driver assignment must
+therefore re-check licence validity at write time.
+
+Stage 4 Batch 4 adds a migrated `TruckAvailability` model with human-readable origin
+and destination labels, timezone-aware start/end times, optional driver assignment,
+and published/cancelled status. It does not yet store geocoded locations or calculated
+routes. PostgreSQL validates the time window and uses exclusion constraints so a truck
+or assigned driver cannot have overlapping published availability—even when requests
+arrive concurrently. Adjacent windows are permitted.
+
+Later Stage 4 batches will extend this foundation with normalized relationships:
 
 | Entity | Purpose |
 |---|---|
 | User | Account identity, role, password hash, and status |
 | Agency | Transport-provider organization |
-| Truck | Agency-owned vehicle, capacity, and cargo properties |
-| Driver | Agency driver information |
+| Truck | Implemented agency-owned vehicle with unique registration, body type, integer payload capacity, and operational status |
+| Driver | Implemented agency-owned driver with a globally unique licence number and active/inactive status |
 | TruckAvailability | Planned truck route and time window |
 | Load | Shipper shipment request |
 | Match | A derived candidate recommendation, not a booking |
@@ -140,6 +185,7 @@ The Stage 4 database design is planned around normalized relationships:
 ```mermaid
 erDiagram
     USER ||--o| AGENCY : owns
+    USER ||--o{ REFRESH_SESSION : owns
     AGENCY ||--o{ TRUCK : operates
     AGENCY ||--o{ DRIVER : employs
     TRUCK ||--o{ TRUCK_AVAILABILITY : publishes
@@ -152,9 +198,11 @@ erDiagram
     USER ||--o{ NOTIFICATION : receives
 ```
 
-Important planned rules include fixed-precision money, UTC timestamps, foreign keys,
-unique constraints, PostgreSQL transactions for bookings, and GiST indexes for
-spatial columns.
+Implemented rules include the unique agency-owner constraint, restrictive owner,
+truck, and driver foreign keys, a verification-status index, positive truck-capacity
+check, unique truck registration, unique driver licence number, and agency-scoped
+fleet/driver list indexes. Planned rules include fixed-precision
+money, booking transactions, and GiST indexes for spatial columns.
 
 ## 7. API architecture
 
@@ -168,31 +216,83 @@ Current endpoints:
 |---|---|---|
 | `GET` | `/api/v1/health` | Confirms that the Express application responds |
 | `GET` | `/api/v1/health/dependencies` | Confirms PostgreSQL/PostGIS and Redis connectivity |
+| `POST` | `/api/v1/auth/register` | Create a shipper or agency account and session |
+| `POST` | `/api/v1/auth/login` | Authenticate with generic invalid-credentials feedback |
+| `POST` | `/api/v1/auth/refresh` | Rotate a valid refresh session and issue a new access token |
+| `POST` | `/api/v1/auth/logout` | Revoke the current session and clear its refresh cookie |
+| `GET` | `/api/v1/auth/me` | Return the current active user for a bearer access token |
+| `POST` | `/api/v1/agencies` | Create the authenticated agency account's profile |
+| `GET` | `/api/v1/agencies/me` | Return the authenticated agency account's profile |
+| `PATCH` | `/api/v1/agencies/me` | Update permitted fields on the authenticated agency account's profile |
+| `POST` | `/api/v1/trucks` | Register a truck for the authenticated agency profile |
+| `GET` | `/api/v1/trucks` | Return a bounded, paginated list of the authenticated agency's trucks |
+| `GET` | `/api/v1/trucks/:truckId` | Return one truck only when owned by the authenticated agency |
+| `PATCH` | `/api/v1/trucks/:truckId` | Update permitted truck fields or retire the truck |
+| `POST` | `/api/v1/drivers` | Create a driver for the authenticated agency profile |
+| `GET` | `/api/v1/drivers` | Return a bounded, paginated list of the authenticated agency's drivers |
+| `GET` | `/api/v1/drivers/:driverId` | Return one driver only when owned by the authenticated agency |
+| `PATCH` | `/api/v1/drivers/:driverId` | Update permitted driver fields or deactivate the driver |
+| `POST` | `/api/v1/availability` | Publish a planned availability for an active agency truck |
+| `GET` | `/api/v1/availability` | Return the current agency's bounded, paginated availability list |
+| `GET` | `/api/v1/availability/:availabilityId` | Return an availability only when owned by the current agency |
+| `PATCH` | `/api/v1/availability/:availabilityId` | Update permitted fields or cancel an availability |
 
-Future list endpoints will use pagination. Future errors will use a consistent,
-client-safe shape and must not expose secrets or stack traces.
+All agency, truck, and driver endpoints require a current agency role. The server derives the
+owner and agency boundary from the bearer token, rejects client-controlled IDs, and
+returns `TRUCK_NOT_FOUND` for a truck outside the caller's fleet. The fleet list uses
+bounded page-number pagination. Driver licences are normalized, must be non-expired,
+and retain an inactive lifecycle state rather than being hard-deleted. Future errors will use a consistent, client-safe shape
+and must not expose secrets or stack traces.
 
 ## 8. Authentication and security
 
 ### Implemented boundary
 
-Stage 2 includes only authentication **screens**. The login and registration forms:
+Stage 3 implements real registration, login, session restoration, role-aware frontend
+routes, and logout. Its important security choices are:
 
-- use native HTML validation and accessible labels;
-- provide a password visibility control;
-- provide client-side password-match feedback during registration; and
-- do not send, store, hash, log, or persist credentials.
+- Passwords are hashed using Argon2id before persistence. Passwords and raw refresh
+  tokens are not logged or returned in JSON responses.
+- Zod validates and normalizes registration/login requests. Public registration can
+  create only shipper or agency users; it cannot create an administrator.
+- JWT access tokens are signed with HS256 and validated for issuer, audience,
+  algorithm, expiry, and subject. They contain stable identity only.
+- Authentication middleware loads the current user from PostgreSQL after JWT
+  verification. A suspended account or changed database role therefore cannot keep
+  using stale authorization data merely because an older access token has not expired.
+- Access tokens remain only in React memory. The opaque refresh token is HttpOnly,
+  `SameSite=Lax`, path-scoped to `/api/v1/auth`, and `Secure` in production.
+- Refresh sessions rotate on use. The database stores only a SHA-256 token hash; reuse
+  of an old refresh token revokes its entire token family.
+- Registration creates the user and its initial refresh session in one database
+  transaction, so a session-persistence failure cannot leave a half-created account.
+- Credentialed CORS accepts only the configured `FRONTEND_ORIGIN`. It does not allow
+  a wildcard origin. Local command-line requests without an `Origin` header remain
+  supported.
+- Agency profile routes require both authentication and the current `AGENCY` database
+  role. Their strict Zod schemas reject client-supplied ownership and verification
+  fields, and the database unique constraint remains the last guard against concurrent
+  duplicate profile creation.
+- Truck routes require the same current agency role and a real agency profile. They
+  scope every read and update by both truck ID and agency ID, normalize registration
+  numbers before writing, use a database constraint as the final positive-capacity
+  guard, and safely map only the known registration constraint to a `409` response.
+- Driver routes use the same current agency and agency-profile boundary. They scope
+  every lookup and update by driver ID and agency ID, reject client-controlled agency
+  fields, normalize licence numbers, validate real non-expired calendar dates, and map
+  only the known licence uniqueness constraint to a safe `409` response.
+- The initial session-restore call is deduplicated in the frontend so React Strict
+  Mode does not accidentally send two refresh requests and trigger replay protection.
+  Browser tabs use the Web Locks API to serialize rotation; a fallback stores only an
+  expiring coordination lease, never a token or user record.
 
-### Planned implementation
+### Security boundaries still planned
 
-Stage 3 will add Argon2id password hashing, JWT access tokens, role-based
-authorization, resource-level ownership checks, and secure session/logout behavior.
-TypeScript alone is not runtime validation, so Zod validates external inputs at the
-API boundary.
-
-Security principles include no hard-coded secrets, CORS configuration, safe logs,
-short-lived access tokens, and a deliberate refresh-token/CSRF strategy if cookies
-are used.
+Agency-profile, truck, and driver ownership are implemented, but availability, loads,
+offers, and bookings do not exist yet, so their resource-level authorization remains
+future work. Rate limiting is deliberately scheduled for Stage 8, and a production
+CSRF policy must be reviewed if the product later needs cross-site cookies
+(`SameSite=None`) or different browser clients.
 
 ## 9. Geospatial architecture
 
@@ -262,8 +362,8 @@ instead of overwriting it.
 | 0 — Architecture and planning | Completed | Architecture and roadmap documented |
 | 1 — Project setup | Completed | Health checks, Docker services, and TypeScript checks verified locally |
 | 2 — Premium frontend foundation | Completed | Batches 1–5 compile and production-build locally; dashboard previews were verified in the browser and the project owner approved the completed interface |
-| 3 — Authentication and authorization | Planned | No backend authentication yet |
-| 4 — Database and core marketplace | Planned | No Prisma schema or marketplace APIs yet |
+| 3 — Authentication and authorization | Completed | Migrations, auth endpoints, role middleware, protected routes, 10 integration tests, builds, browser-flow checks, and project-owner confirmation completed |
+| 4 — Database and core marketplace | In progress — Batches 1–4 | Agency profile, truck, driver, and availability migrations plus protected APIs are implemented. The local backend suite has 31 passing integration tests; loads and dashboard integration remain planned. |
 | 5 — Geospatial foundation | Planned | Local PostGIS service is ready; geographic workflows are not built |
 | 6 — Matching engine | Planned | Rule design only |
 | 7 — Offers and bookings | Planned | Design only |
@@ -285,6 +385,13 @@ instead of overwriting it.
 | Cache | Redis for derived data | Helps repeated reads and rate limits, but adds invalidation/failure complexity. |
 | Routing provider | Google Maps adapter | Isolates vendor details; API cost, quota, and outages remain concerns. |
 | Frontend router | React Router | Enables page-level UI without full browser reloads. |
+| Access-token storage | React memory only | Reduces persistence exposure if browser storage is read by injected script; a page reload restores through the HttpOnly refresh cookie instead. |
+| Refresh sessions | Opaque rotating database-backed tokens | Enables logout and server-side revocation; adds a database read/write at refresh time and requires replay handling. |
+| Agency ownership | One agency profile per agency account | A unique owner foreign key prevents duplicate provider profiles; future multi-member agencies need a separate membership model. |
+| Agency verification | Independent pending/verified/rejected status | Account suspension and business verification have distinct meanings; administrator-driven verification remains a later feature. |
+| Truck capacity | Integer kilograms plus a database check | Payload capacity is a discrete operational quantity, so integer storage avoids floating-point ambiguity; API and database both reject non-positive values. |
+| Truck lifecycle | Status-based retirement, not hard deletion | Future availability and booking history should retain a stable truck reference; retirement keeps the vehicle visible for audit while excluding it from later operational workflows. |
+| Driver licence expiry | Application validation plus assignment-time re-check | PostgreSQL check constraints require immutable expressions, so a dynamic `CURRENT_DATE` rule is unsuitable. |
 
 ## 15. Problems encountered and solutions
 
@@ -294,6 +401,14 @@ instead of overwriting it.
 | Initial PostGIS Docker image did not support Apple Silicon. | The selected image lacked a `linux/arm64/v8` manifest. | Switched to a pinned ARM64-compatible Kartoza PostGIS image. | Docker service became healthy and `PostGIS_full_version()` returned PostGIS 3.7.0. |
 | Frontend initially imported `App.js` from TypeScript. | The application component was saved as JavaScript while strict TypeScript expected declarations. | Converted the component to `App.tsx` and aligned the import. | Frontend typecheck passed. |
 | Reusable form fields failed strict optional-property typing. | Optional props were passed explicitly as `undefined` under `exactOptionalPropertyTypes`. | Allowed explicit `undefined` for the relevant display-only props. | Frontend `npm run typecheck` passed. |
+| An authentication CORS test observed headers for an unexpected browser origin. | A static CORS-origin value did not express an explicit origin-allowlist decision for each incoming request. Browser origin matching still prevented normal credentialed use, but the policy was ambiguous and the test failed. | Replaced it with an exact-origin callback that permits only `FRONTEND_ORIGIN` or requests without `Origin`. | The trusted/untrusted CORS integration test passes. |
+| Logout landed on the sign-in page even though the first UI code navigated home. | Clearing authentication on a protected route triggered its redirect before the dashboard's second navigation could win. | Made `/login` the explicit post-logout target, matching the protected-route behavior. | Browser flow signed in, logged out, and confirmed the dashboard redirect. |
+| The new agency model was missing from TypeScript after its database migration. | Prisma's generated client still reflected the earlier schema. | Explicitly regenerated the Prisma Client after applying the migration. | Backend typecheck and production build passed. |
+| Concurrent agency-profile creation initially returned a generic 500 error. | Prisma 7's PostgreSQL adapter reports the violated unique constraint through nested driver metadata instead of the older `meta.target` shape. | Mapped only the known agency-owner constraint name to the safe duplicate-profile error; unknown unique constraints still surface as unexpected failures. | The concurrent-create integration test returns one `201` and one `409`. |
+| JSON capacity coercion could have accepted `true` as one kilogram. | Generic numeric coercion treats some non-number JSON values as numbers. | Used strict numeric validation for JSON bodies and reserved coercion for query-string pagination only. | Truck tests reject boolean and string capacity values. |
+| Hard truck deletion would undermine future operational history. | Availability, offers, and bookings will need to retain their truck reference. | Removed the public delete route and use the `RETIRED` truck status instead. | Truck lifecycle tests retire the vehicle through a scoped PATCH request. |
+| MoveNet's PostGIS container could not start on host port 5432. | Another local project already owned the port. | Mapped only MoveNet's PostGIS container to host port 5433 and aligned its local connection examples. | PostGIS was healthy on 5433; the other project container was unchanged. |
+| A dynamic database check for driver licence expiry was considered. | PostgreSQL check expressions must be immutable, so they cannot safely depend on `CURRENT_DATE`. | Validate expiry at the API boundary and re-check it on future driver assignments. | Driver tests reject expired dates and accept real future dates. |
 
 ## 16. Performance benchmarks
 
@@ -306,9 +421,11 @@ caveat. Architectural choices must never be presented as measured performance ga
 ### 30-second pitch
 
 > MoveNet is a logistics marketplace in development that aims to reduce empty truck
-> return journeys. I have built the local React frontend foundation and an Express
-> API foundation with PostgreSQL/PostGIS and Redis services. The next product steps
-> are secure accounts, marketplace data, and explainable route-aware matching.
+> return journeys. I have implemented secure shipper and agency accounts plus a
+> database-backed agency profiles and secure fleet APIs on a React and Express
+> foundation, backed by PostgreSQL/PostGIS and Redis local services. The next product
+> steps are driver, availability, and shipment data, followed by explainable
+> route-aware matching.
 
 ### 60-second pitch
 
@@ -316,19 +433,23 @@ caveat. Architectural choices must never be presented as measured performance ga
 > need for capacity along a compatible route. Its architecture is a modular monolith:
 > a React and TypeScript frontend, an Express REST API, PostgreSQL/PostGIS for durable
 > and spatial data, and Redis for later caching and rate limiting. The current build
-> has responsive public workflow and solution pages, browser routes, UI-only
-> authentication screens, and verified backend dependency health checks. The first
-> matching version will filter hard constraints and then rank eligible options with an
-> explainable score.
+> has responsive public workflow and solution pages, real account registration/login,
+> rotating refresh sessions, protected dashboards, secure agency and truck APIs, and
+> verified backend dependency health checks. The first matching version will filter
+> hard constraints and then rank eligible options with an explainable score.
 
 ### 2-minute technical explanation
 
 > I chose a modular monolith because MoveNet will need transactions around future
 > bookings but does not yet benefit from microservice operational complexity. The
-> frontend uses React, TypeScript, Tailwind, and React Router. Stage 2 establishes
-> reusable UI components and routes, but keeps authentication UI-only so it does not
-> falsely imply secure account handling exists. The Express API has health endpoints
-> and validates its environment. PostgreSQL/PostGIS and Redis run in Docker locally.
+> frontend uses React, TypeScript, Tailwind, and React Router. Stage 2 established
+> reusable UI components and routes; Stage 3 connects them to secure account flows.
+> Passwords use Argon2id, access tokens are short lived, and only a hashed opaque
+> refresh session is stored in PostgreSQL. The Express API validates its environment
+> and input. Stage 4 now stores one agency profile per agency account and derives
+> profile and truck ownership from the authenticated identity instead of trusting
+> client IDs. Trucks use normalized registration numbers, integer capacity, and
+> status-based retirement. PostgreSQL/PostGIS and Redis run in Docker locally.
 >
 > The core future workflow starts with load and truck-availability data. PostGIS will
 > filter spatial candidates; a routing adapter will evaluate real route detours;
@@ -364,15 +485,17 @@ caveat. Architectural choices must never be presented as measured performance ga
 7. **What does the current health endpoint prove?** The API responds; the dependency
    endpoint separately proves current database/cache connectivity.
 8. **Why have two health checks?** An API process can run while a dependency is down.
-9. **What is currently implemented in Stage 2?** Landing, workflow, solution, and
-   about pages; responsive routed navigation; UI-only authentication screens;
-   dashboard-shell previews; and reusable form, feedback, table, modal, toast, and
-   skeleton components. The marketplace itself is not live yet.
-10. **Do login and registration create accounts today?** No; they deliberately do not
-    send or store credentials before Stage 3.
-11. **How will passwords be stored?** With Argon2id hashes, never plaintext.
+9. **What is currently implemented in the frontend?** Landing, workflow, solution,
+   and about pages; real shipper/agency registration and login; protected dashboard
+   shells; and reusable form, feedback, table, modal, toast, and skeleton components.
+   The marketplace itself is not live yet.
+10. **Do login and registration create accounts today?** Yes. They call the Express
+    auth API, validate input, create only shipper/agency roles, hash passwords, and
+    establish a refresh session.
+11. **How are passwords stored?** With Argon2id hashes, never plaintext.
 12. **What does a JWT not do?** It does not replace expiry, ownership checks, or
-    token-revocation planning.
+    current account-state checks. MoveNet verifies the token then loads current role
+    and status from PostgreSQL.
 13. **Why check resource ownership after authentication?** A valid identity should
     not access every shipment or truck.
 14. **Why Redis?** For future short-lived cached data and rate-limit state.
@@ -413,28 +536,39 @@ caveat. Architectural choices must never be presented as measured performance ga
 
 - Built a responsive React, TypeScript, Vite, and Tailwind CSS foundation for a
   logistics-marketplace project, including reusable UI components, public workflow
-  and solution pages, client-side routes, and role-specific dashboard shells.
-- Implemented UI-only sign-in and registration previews that use accessible native
-  validation without falsely persisting credentials before backend authentication.
+  and solution pages, role-specific protected dashboard shells, and accessible forms.
+- Implemented secure shipper/agency registration and login using Zod validation,
+  Argon2id password hashing, short-lived JWT access tokens, and rotating HttpOnly
+  refresh sessions.
 - Created an Express and TypeScript API foundation with Dockerized PostgreSQL/PostGIS
   and Redis dependency-health checks.
+- Added a versioned Prisma migration for durable user identity, including roles,
+  account status, unique email storage, and audit timestamps.
+- Added a normalized, one-to-one agency profile model with a unique owner constraint,
+  role-protected REST APIs, strict Zod input validation, and integration coverage for
+  authorization and concurrent profile creation.
+- Built a scoped fleet API for agency-owned trucks, including normalized unique
+  registration numbers, positive integer payload capacity, paginated listings, and
+  status-based retirement backed by database constraints and integration tests.
+- Built a scoped driver API for agencies with normalized unique licence numbers,
+  non-expired calendar-date validation, pagination, status-based deactivation, and
+  integration coverage for ownership and concurrent duplicate submissions.
 
 ### LinkedIn project description today
 
 > Building MoveNet, a logistics marketplace project focused on reducing empty truck
 > return journeys. The current foundation includes a responsive React and TypeScript
-> interface, public workflow and solution pages, UI-only authentication screens, and
-> an Express API with local PostgreSQL/PostGIS and Redis connectivity checks. Secure
-> accounts, route-aware matching, and booking flows are the next implementation
-> milestones.
+> interface, public workflow and solution pages, secure shipper/agency authentication,
+> protected dashboard shells, and tested agency-profile, truck-fleet, and driver APIs backed
+> by local PostgreSQL/PostGIS and Redis services. Route-aware matching and booking
+> flows are the next implementation milestones.
 
 Never claim user adoption, cost savings, freight volume, optimized routes, or measured
 performance until those outcomes exist and can be supported with evidence.
 
 ## 20. Future improvements
 
-- Secure registration, login, sessions, JWTs, and authorization.
-- Prisma schema, migrations, agency profiles, trucks, drivers, and loads.
+- Truck availability and load schemas with secure ownership APIs.
 - PostGIS proximity filters and a Google Maps routing adapter.
 - Single-load rule-based matching with explanations and tests.
 - Transactional offers, bookings, idempotency, and shipment events.

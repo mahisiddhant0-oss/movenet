@@ -5,6 +5,9 @@
 **/dist/
 **/coverage/
 
+# Generated database client
+/backend/src/generated/prisma/
+
 # Local environment files
 .env
 .env.*

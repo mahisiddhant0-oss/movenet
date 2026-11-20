@@ -1,5 +1,7 @@
 import { createApp } from "./app.js";
 import { env } from "./config/env.js";
+import { disconnectPrisma } from "./integrations/prisma/client.js";
+import { disconnectRedis } from "./integrations/redis/client.js";
 
 const app = createApp();
 
@@ -21,7 +23,11 @@ const shutdown = (signal: string): void => {
       process.exit(1);
     }
 
-    process.exit(0);
+    void Promise.allSettled([disconnectPrisma(), disconnectRedis()]).then(
+      () => {
+        process.exit(0);
+      }
+    );
   });
 };
 

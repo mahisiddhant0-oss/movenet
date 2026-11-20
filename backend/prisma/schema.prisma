@@ -1,0 +1,165 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  SHIPPER
+  AGENCY
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum AgencyVerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum TruckBodyType {
+  OPEN_BODY
+  CONTAINER
+  FLATBED
+  TANKER
+  REFRIGERATED
+  OTHER
+}
+
+enum TruckStatus {
+  ACTIVE
+  INACTIVE
+  MAINTENANCE
+  RETIRED
+}
+
+enum DriverStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum TruckAvailabilityStatus {
+  PUBLISHED
+  CANCELLED
+}
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  fullName     String     @map("full_name") @db.VarChar(120)
+  email        String     @unique @db.VarChar(320)
+  passwordHash String     @map("password_hash") @db.Text
+  role         UserRole   @default(SHIPPER)
+  status       UserStatus @default(ACTIVE)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  refreshSessions RefreshSession[]
+  agency          Agency?
+
+  @@index([role])
+  @@index([status])
+  @@map("users")
+}
+
+model Agency {
+  id                 String                   @id @default(uuid()) @db.Uuid
+  ownerUserId        String                   @unique @map("owner_user_id") @db.Uuid
+  businessName       String                   @map("business_name") @db.VarChar(160)
+  contactPhone       String                   @map("contact_phone") @db.VarChar(25)
+  description        String?                  @db.VarChar(1000)
+  verificationStatus AgencyVerificationStatus @default(PENDING) @map("verification_status")
+  createdAt          DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  owner User @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
+  trucks         Truck[]
+  drivers        Driver[]
+  availabilities TruckAvailability[]
+
+  @@index([verificationStatus])
+  @@map("agencies")
+}
+
+model Truck {
+  id                 String        @id @default(uuid()) @db.Uuid
+  agencyId           String        @map("agency_id") @db.Uuid
+  registrationNumber String        @unique @map("registration_number") @db.VarChar(20)
+  bodyType           TruckBodyType @map("body_type")
+  capacityKg         Int           @map("capacity_kg")
+  status             TruckStatus   @default(ACTIVE)
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  agency Agency @relation(fields: [agencyId], references: [id], onDelete: Restrict)
+  availabilities TruckAvailability[]
+
+  @@index([agencyId, status, createdAt])
+  @@index([agencyId, createdAt, id])
+  @@map("trucks")
+}
+
+model Driver {
+  id               String       @id @default(uuid()) @db.Uuid
+  agencyId         String       @map("agency_id") @db.Uuid
+  fullName         String       @map("full_name") @db.VarChar(120)
+  phone            String       @db.VarChar(25)
+  licenseNumber    String       @unique @map("license_number") @db.VarChar(40)
+  licenseExpiresAt DateTime     @map("license_expires_at") @db.Date
+  status           DriverStatus @default(ACTIVE)
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  agency Agency @relation(fields: [agencyId], references: [id], onDelete: Restrict)
+  availabilities TruckAvailability[]
+
+  @@index([agencyId, status, createdAt])
+  @@index([agencyId, createdAt, id])
+  @@map("drivers")
+}
+
+model TruckAvailability {
+  id             String                  @id @default(uuid()) @db.Uuid
+  agencyId       String                  @map("agency_id") @db.Uuid
+  truckId        String                  @map("truck_id") @db.Uuid
+  driverId       String?                 @map("driver_id") @db.Uuid
+  originLabel    String                  @map("origin_label") @db.VarChar(160)
+  destinationLabel String                @map("destination_label") @db.VarChar(160)
+  availableFrom  DateTime                @map("available_from") @db.Timestamptz(3)
+  availableUntil DateTime                @map("available_until") @db.Timestamptz(3)
+  status         TruckAvailabilityStatus @default(PUBLISHED)
+  createdAt      DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  agency Agency  @relation(fields: [agencyId], references: [id], onDelete: Restrict)
+  truck  Truck   @relation(fields: [truckId], references: [id], onDelete: Restrict)
+  driver Driver? @relation(fields: [driverId], references: [id], onDelete: Restrict)
+
+  @@index([agencyId, status, availableFrom])
+  @@index([truckId, availableFrom])
+  @@map("truck_availabilities")
+}
+
+model RefreshSession {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  familyId  String    @map("family_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@index([expiresAt])
+  @@map("refresh_sessions")
+}

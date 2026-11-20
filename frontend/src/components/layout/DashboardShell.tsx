@@ -1,12 +1,16 @@
 import {
   Bell,
+  LogOut,
   Menu,
   Route,
   X,
   type LucideIcon
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { Link, NavLink } from "react-router";
+import { Link, NavLink, useNavigate } from "react-router";
+
+import { useAuth } from "../../app/providers/AuthProvider";
+import { getApiErrorMessage } from "../../lib/api";
 
 export type DashboardNavigationItem = {
   icon: LucideIcon;
@@ -62,6 +66,29 @@ export const DashboardShell = ({
   title
 }: DashboardShellProps) => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [logoutMessage, setLogoutMessage] = useState<string | null>(null);
+  const { logout, user } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = async (): Promise<void> => {
+    setLogoutMessage(null);
+    setIsLoggingOut(true);
+
+    try {
+      await logout();
+      navigate("/login", { replace: true });
+    } catch (error) {
+      setLogoutMessage(
+        getApiErrorMessage(
+          error,
+          "We could not sign you out. Please try again."
+        )
+      );
+    } finally {
+      setIsLoggingOut(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-movenet-surface">
@@ -86,11 +113,11 @@ export const DashboardShell = ({
 
         <div className="rounded-2xl border border-movenet-border bg-movenet-surface p-4">
           <p className="text-xs font-bold tracking-[0.12em] text-movenet-emerald uppercase">
-            Stage 2 preview
+            Stage 3 · secure session
           </p>
           <p className="mt-2 text-sm leading-6 text-movenet-muted">
-            Navigation and visual states are ready. Account data will connect in
-            later stages.
+            You are signed in. Marketplace data will connect in the upcoming
+            Stage 4 build.
           </p>
         </div>
       </aside>
@@ -164,7 +191,7 @@ export const DashboardShell = ({
 
             <div className="flex items-center gap-3">
               <span className="hidden rounded-full bg-movenet-mint px-3 py-1.5 text-xs font-bold text-movenet-forest sm:inline-flex">
-                Interface preview
+                {user?.fullName ?? "Secure session"}
               </span>
               <span
                 aria-label="Notifications will be available later"
@@ -173,15 +200,38 @@ export const DashboardShell = ({
               >
                 <Bell aria-hidden="true" className="size-5" />
               </span>
+              <button
+                aria-label="Sign out"
+                className="inline-flex items-center gap-2 rounded-xl border border-movenet-border px-3 py-2 text-sm font-semibold text-movenet-forest transition hover:bg-movenet-mint disabled:cursor-not-allowed disabled:opacity-60"
+                disabled={isLoggingOut}
+                onClick={() => void handleLogout()}
+                type="button"
+              >
+                <LogOut aria-hidden="true" className="size-4" />
+                <span className="hidden sm:inline">
+                  {isLoggingOut ? "Signing out…" : "Sign out"}
+                </span>
+              </button>
             </div>
           </div>
         </header>
 
         <main className="mx-auto max-w-6xl px-6 py-8 lg:px-10 lg:py-10">
           <div className="mb-8 rounded-2xl border border-movenet-border bg-white px-4 py-3 text-sm leading-6 text-movenet-muted">
-            <span className="font-bold text-movenet-forest">Preview only:</span>{" "}
-            This dashboard has no authenticated account or live backend data yet.
+            <span className="font-bold text-movenet-forest">Secure session:</span>{" "}
+            Your account is authenticated. Marketplace data will be connected in
+            Stage 4.
           </div>
+
+          {logoutMessage ? (
+            <p
+              aria-live="assertive"
+              className="mb-6 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-800"
+              role="alert"
+            >
+              {logoutMessage}
+            </p>
+          ) : null}
 
           {children}
         </main>

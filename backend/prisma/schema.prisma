@@ -50,6 +50,12 @@ enum TruckAvailabilityStatus {
   CANCELLED
 }
 
+enum LoadStatus {
+  OPEN
+  CANCELLED
+  BOOKED
+}
+
 model User {
   id           String     @id @default(uuid()) @db.Uuid
   fullName     String     @map("full_name") @db.VarChar(120)
@@ -62,6 +68,7 @@ model User {
 
   refreshSessions RefreshSession[]
   agency          Agency?
+  loads           Load[]
 
   @@index([role])
   @@index([status])
@@ -85,6 +92,33 @@ model Agency {
 
   @@index([verificationStatus])
   @@map("agencies")
+}
+
+model Load {
+  id                    String     @id @default(uuid()) @db.Uuid
+  shipperUserId         String     @map("shipper_user_id") @db.Uuid
+  title                 String     @db.VarChar(160)
+  cargoDescription      String     @map("cargo_description") @db.VarChar(1000)
+  requiredCapacityKg    Int        @map("required_capacity_kg")
+  pickupLabel           String     @map("pickup_label") @db.VarChar(160)
+  pickupLatitude        Decimal?   @map("pickup_latitude") @db.Decimal(9, 6)
+  pickupLongitude       Decimal?   @map("pickup_longitude") @db.Decimal(9, 6)
+  deliveryLabel         String     @map("delivery_label") @db.VarChar(160)
+  deliveryLatitude      Decimal?   @map("delivery_latitude") @db.Decimal(9, 6)
+  deliveryLongitude     Decimal?   @map("delivery_longitude") @db.Decimal(9, 6)
+  pickupWindowStart     DateTime   @map("pickup_window_start") @db.Timestamptz(3)
+  pickupWindowEnd       DateTime   @map("pickup_window_end") @db.Timestamptz(3)
+  deliveryWindowStart   DateTime   @map("delivery_window_start") @db.Timestamptz(3)
+  deliveryWindowEnd     DateTime   @map("delivery_window_end") @db.Timestamptz(3)
+  status                LoadStatus @default(OPEN)
+  createdAt             DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  shipper User @relation(fields: [shipperUserId], references: [id], onDelete: Restrict)
+
+  @@index([shipperUserId, status, createdAt])
+  @@index([status, pickupWindowStart])
+  @@map("loads")
 }
 
 model Truck {
@@ -130,7 +164,11 @@ model TruckAvailability {
   truckId        String                  @map("truck_id") @db.Uuid
   driverId       String?                 @map("driver_id") @db.Uuid
   originLabel    String                  @map("origin_label") @db.VarChar(160)
+  originLatitude Decimal?                @map("origin_latitude") @db.Decimal(9, 6)
+  originLongitude Decimal?               @map("origin_longitude") @db.Decimal(9, 6)
   destinationLabel String                @map("destination_label") @db.VarChar(160)
+  destinationLatitude Decimal?           @map("destination_latitude") @db.Decimal(9, 6)
+  destinationLongitude Decimal?          @map("destination_longitude") @db.Decimal(9, 6)
   availableFrom  DateTime                @map("available_from") @db.Timestamptz(3)
   availableUntil DateTime                @map("available_until") @db.Timestamptz(3)
   status         TruckAvailabilityStatus @default(PUBLISHED)

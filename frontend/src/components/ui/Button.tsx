@@ -9,11 +9,11 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    "bg-movenet-forest text-white shadow-sm hover:bg-movenet-emerald hover:shadow-md",
+    "border-2 border-movenet-emerald bg-movenet-emerald text-white hover:border-movenet-forest hover:bg-movenet-forest",
   secondary:
-    "border border-movenet-border bg-white text-movenet-forest hover:border-movenet-emerald hover:bg-movenet-mint",
+    "border-2 border-movenet-forest bg-white text-movenet-forest hover:bg-movenet-mint",
   ghost:
-    "text-movenet-forest hover:bg-movenet-mint"
+    "border border-transparent text-movenet-forest hover:border-movenet-border hover:bg-movenet-mint"
 };
 
 export const Button = ({
@@ -24,7 +24,7 @@ export const Button = ({
   ...props
 }: ButtonProps) => {
   const classes = [
-    "inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition duration-200 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60",
+    "inline-flex min-h-12 items-center justify-center gap-2 rounded-none px-5 py-3 text-sm font-bold whitespace-nowrap focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60",
     variantClasses[variant],
     className
   ]

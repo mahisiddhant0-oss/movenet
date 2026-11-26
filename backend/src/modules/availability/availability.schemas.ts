@@ -18,6 +18,7 @@ const dateTimeSchema = z
   .string()
   .datetime({ offset: true, message: "Use an ISO 8601 date-time with a timezone offset." })
   .transform((value) => new Date(value));
+const coordinatesSchema = z.object({ latitude: z.number().finite().min(-90).max(90), longitude: z.number().finite().min(-180).max(180) }).strict();
 
 const statusSchema = z
   .literal("cancelled")
@@ -28,7 +29,9 @@ const createAvailabilitySchema = z
     truckId: z.string().uuid("Truck ID must be a valid UUID."),
     driverId: z.string().uuid("Driver ID must be a valid UUID.").optional(),
     originLabel: locationLabelSchema,
+    originCoordinates: coordinatesSchema.optional(),
     destinationLabel: locationLabelSchema,
+    destinationCoordinates: coordinatesSchema.optional(),
     availableFrom: dateTimeSchema,
     availableUntil: dateTimeSchema
   })
@@ -42,7 +45,9 @@ const updateAvailabilitySchema = z
   .object({
     driverId: z.string().uuid("Driver ID must be a valid UUID.").nullable().optional(),
     originLabel: locationLabelSchema.optional(),
+    originCoordinates: coordinatesSchema.optional(),
     destinationLabel: locationLabelSchema.optional(),
+    destinationCoordinates: coordinatesSchema.optional(),
     availableFrom: dateTimeSchema.optional(),
     availableUntil: dateTimeSchema.optional(),
     status: statusSchema.optional()

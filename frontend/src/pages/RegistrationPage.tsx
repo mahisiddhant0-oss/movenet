@@ -90,31 +90,20 @@ export const RegistrationPage = () => {
 
       <main className="mx-auto grid min-h-[calc(100vh-73px)] max-w-7xl lg:grid-cols-[0.9fr_1.1fr]">
         <aside className="relative hidden overflow-hidden bg-movenet-forest px-12 py-16 text-white lg:flex lg:flex-col lg:justify-between">
-          <div
-            aria-hidden="true"
-            className="absolute -right-20 top-12 size-72 rounded-full bg-movenet-emerald/40 blur-3xl"
-          />
-          <div
-            aria-hidden="true"
-            className="absolute -bottom-32 -left-16 size-80 rounded-full bg-movenet-mint/15 blur-3xl"
-          />
-
           <div className="relative">
             <span className="flex size-12 items-center justify-center rounded-2xl bg-white/10 text-movenet-mint">
               <Route aria-hidden="true" className="size-6" />
             </span>
 
-            <p className="mt-10 text-sm font-bold tracking-[0.14em] text-movenet-mint uppercase">
-              Start with clarity
-            </p>
-
-            <h1 className="mt-4 max-w-md text-5xl font-bold tracking-tight">
+            <h1 className="mt-10 max-w-md text-5xl font-bold tracking-tight">
               Help make every journey more useful.
             </h1>
 
+            <p className="movenet-label mt-5 text-movenet-mint">Start with clarity</p>
+
             <p className="mt-6 max-w-md text-base leading-7 text-movenet-mint/85">
               MoveNet brings shipment needs and planned truck availability into
-              one product workflow—starting with the people who make logistics
+              one product workflow, starting with the people who make logistics
               happen every day.
             </p>
           </div>
@@ -151,13 +140,11 @@ export const RegistrationPage = () => {
 
         <section className="flex items-center px-6 py-12 sm:px-10 lg:px-16">
           <div className="mx-auto w-full max-w-xl">
-            <p className="text-sm font-bold tracking-[0.14em] text-movenet-emerald uppercase">
-              Create account
-            </p>
-
-            <h2 className="mt-3 text-3xl font-bold tracking-tight text-movenet-text">
+            <h2 className="text-3xl font-bold tracking-tight text-movenet-text">
               Join the MoveNet journey
             </h2>
+
+            <p className="movenet-label mt-3 text-movenet-emerald">Create account</p>
 
             <p className="mt-3 text-sm leading-6 text-movenet-muted">
               Create a secure account as a shipper or transport agency to

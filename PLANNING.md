@@ -1,9 +1,10 @@
 # MoveNet — Project Explanation
 
-> **Current status:** Stages 0 through 3 are complete. Stage 4 is in progress:
-> Batches 1–3 deliver secure agency profiles, agency-owned truck fleet APIs, and
-> agency-owned driver APIs. Batch 4 adds conflict-safe truck availability; loads and
-> matching remain explicitly planned.
+> **Current status:** Stages 0 through 5 are complete and verified locally. Stage 4
+> delivers secure agency, fleet, driver, availability, and load workflows; Stage 5
+> adds PostGIS proximity filtering plus adapter-based geocoding and route estimates.
+> Matching, offers, bookings, rate limiting, administration, and deployment remain
+> explicitly planned.
 
 ## 1. Project introduction
 
@@ -57,10 +58,10 @@ operational feasibility.
 | PostGIS | Indexed geographic queries |
 | Prisma | Routine relational access and migrations |
 | Redis | Selected caching and rate-limit state; not booking authority |
-| Google Maps Platform | Planned geocoding and route estimates through a backend adapter |
+| Google Maps Platform | Opt-in geocoding and route estimates through a backend adapter |
 | Docker Compose | Local PostgreSQL/PostGIS and Redis services |
-| Vitest | Implemented authentication test runner; broader coverage remains planned |
-| Supertest | Implemented Express authentication integration tests; broader API coverage remains planned |
+| Vitest | API integration test runner |
+| Supertest | Express API integration tests |
 | Git and GitHub | Version tracking and collaboration |
 | Vercel | Planned frontend hosting |
 | Render or equivalent | Planned Node.js API hosting |
@@ -100,8 +101,9 @@ Local environment variables will be kept outside tracked source files. Expected 
 - `TEST_DATABASE_URL`
 - `SHADOW_DATABASE_URL` for local `prisma migrate dev` only
 
-Google Maps settings will be added in Stage 5. Example values are clearly marked as
-development-only; production secrets must be set in the deployment environment.
+Stage 5 adds `MAPS_PROVIDER`, `GOOGLE_MAPS_API_KEY`, and
+`ROUTING_CACHE_TTL_SECONDS`. The default `mock` provider is deterministic development
+data only; production secrets must be set in the deployment environment.
 
 ### Stage 1 verification results
 
@@ -143,9 +145,10 @@ session storage.
 Dashboard shells now require an authenticated browser session and redirect users away
 from dashboards that do not match their current role. This is a user-experience guard;
 the Express API remains the authority for server-side authentication and authorization.
-Dashboard screens still do not display shipment, fleet, match, revenue, booking, or
-admin records. The Stage 4 agency-profile, truck, and driver APIs are implemented but
-have not yet been connected to dashboard forms.
+The Stage 4 dashboard connection now displays read-only, role-scoped shipper loads and
+agency profile/fleet/driver/availability data from the local API. Creation and editing
+remain API-first in the current UI; matching, booking, revenue, and admin data are not
+implemented.
 
 The About-page contact experience is deliberately local-only: submitting it displays
 an honest notice that no message was sent or stored. No business email or form service
@@ -335,6 +338,56 @@ as geocoded route data:
   suite covers lifecycle, ownership, invalid windows, foreign resources, and concurrent
   overlap rejection.
 
+### Stage 4 Batch 5 implementation status
+
+The final Stage 4 batch completes the first marketplace records and connects the
+existing dashboard shell to authorized API data:
+
+- The `Load` model belongs to a shipper `User` through a restrictive foreign key. It
+  stores cargo description, required payload capacity, pickup and delivery labels,
+  optional coordinates, time windows, status, and audit timestamps.
+- `POST /api/v1/loads`, `GET /api/v1/loads`, `GET /api/v1/loads/:loadId`, and
+  `PATCH /api/v1/loads/:loadId` require a current shipper. Reads and updates scope the
+  load to that user; records cannot be edited after cancellation or booking.
+- Strict Zod validation checks coordinate bounds, positive integer capacity, and the
+  ordering of pickup and delivery time windows. Loads use status-based cancellation,
+  not a public hard-delete route.
+- Shipper and agency dashboard routes now make authenticated read-only API calls. The
+  administrator workspace remains intentionally unavailable until Stage 9.
+
+### Stage 4 Batch 5 verification results
+
+- The `add_loads_and_location_coordinates` migration applied to the local development
+  and isolated test databases.
+- `npm run test:loads` passed the load lifecycle and cross-shipper ownership test.
+- Frontend `npm run typecheck` and `npm run build` passed after dashboard API wiring.
+
+### Stage 5 implementation status
+
+Stage 5 adds a bounded geospatial foundation without claiming a matching engine:
+
+- Optional latitude/longitude coordinates are modeled on loads and truck availability.
+  PostGIS generated `geography(Point, 4326)` columns and GIST indexes support pickup,
+  delivery, origin, and destination proximity filtering.
+- `GET /api/v1/geospatial/loads-nearby` is restricted to agencies. It runs a
+  parameterized PostGIS `ST_DWithin` query and uses KNN ordering to return nearby open
+  load pickups by distance. It does not calculate road routes or create matches.
+- `POST /api/v1/geospatial/geocode` and
+  `POST /api/v1/geospatial/route-estimate` are authenticated integration endpoints.
+  A maps adapter isolates a deterministic mock provider from the opt-in Google Maps
+  provider. Mock responses explicitly return `provider: "mock"` and `isMock: true`.
+- Derived geocode and route responses use Redis cache-aside storage with a configured
+  TTL. Redis failures fall back to the selected provider; Redis is not a source of
+  truth and cache metrics/rate limiting remain Stage 8 work.
+
+### Stage 5 verification results
+
+- The PostGIS migration applied to local development and the isolated test database.
+- `npm run test:geospatial` passed mock-response labeling and a nearby-open-load
+  PostGIS query end to end.
+- The full backend suite passed 33 integration tests; backend typecheck and build
+  also passed.
+
 ### Frontend deployment note
 
 Vite serves the React application correctly during local development. Before a
@@ -390,11 +443,9 @@ justify them.
 
 ## 6. Database architecture
 
-The database will be relational and normalized around users, agencies, trucks,
-availability, shipment loads, matches, offers, bookings, events, and notifications.
-Stages 3 and 4 Batches 1–3 provide the durable `User`, `RefreshSession`, `Agency`,
-`Truck`, and `Driver` foundation. The remaining marketplace schema and relationships
-belong to later Stage 4 batches.
+The database is relational and normalized around users, agencies, trucks, drivers,
+availability, and shipper loads. Matches, offers, bookings, events, and notifications
+remain future entities for later stages.
 
 ### Initial entities and relationships
 
@@ -476,12 +527,21 @@ Current endpoints:
 | `GET` | `/api/v1/drivers` | Paginate the current agency's drivers, optionally filtered by status |
 | `GET` | `/api/v1/drivers/:driverId` | Retrieve a driver only when the current agency owns it |
 | `PATCH` | `/api/v1/drivers/:driverId` | Update permitted fields or deactivate the driver |
+| `POST` | `/api/v1/availability` | Publish truck availability for the current agency |
+| `GET` | `/api/v1/availability` | Paginate current-agency availability records |
+| `GET` | `/api/v1/availability/:availabilityId` | Retrieve current-agency availability only |
+| `PATCH` | `/api/v1/availability/:availabilityId` | Update or cancel current-agency availability |
+| `POST` | `/api/v1/loads` | Create a shipment load for the current shipper |
+| `GET` | `/api/v1/loads` | Paginate the current shipper's loads |
+| `GET` | `/api/v1/loads/:loadId` | Retrieve a load only when the current shipper owns it |
+| `PATCH` | `/api/v1/loads/:loadId` | Update or cancel a current-shipper load |
+| `POST` | `/api/v1/geospatial/geocode` | Geocode with the configured maps adapter |
+| `POST` | `/api/v1/geospatial/route-estimate` | Estimate a route with the configured maps adapter |
+| `GET` | `/api/v1/geospatial/loads-nearby` | Agency-only PostGIS nearby-open-load filter |
 
 Planned API areas:
 
 - Account profile beyond the current agency boundary.
-- Truck availability management.
-- Load creation, search, and details.
 - Match discovery and explanations.
 - Offers and booking lifecycle.
 - Notifications.
@@ -515,8 +575,8 @@ Security rules:
 - Never store plaintext passwords, raw refresh tokens, or hardcoded real secrets.
 - Verify JWT issuer, audience, algorithm, expiry, and subject before looking up the
   active user record. Do not trust a mutable role or status captured in a token.
-- Enforce ownership for the implemented agency and truck resources; add the same
-  checks when future drivers, loads, offers, and bookings are added.
+- Enforce ownership for agency, truck, driver, availability, and load resources; add
+  the same checks when future offers and bookings are added.
 - Validate required environment settings at application startup.
 - Allow credentialed CORS only for the exact configured frontend origin; do not use a
   wildcard with credentials.
@@ -531,13 +591,13 @@ checks or expiry planning.
 
 ## 9. Geospatial architecture
 
-PostGIS will support geographic filtering, such as finding pickup or drop-off points
-near a planned route. Its spatial types and indexes let geographic queries run close
-to the stored data.
+PostGIS supports geographic filtering through generated geography points and GIST
+indexes on load and availability coordinates. The current nearby-load endpoint filters
+open load pickups around an agency-supplied point; it is not a road-route matcher.
 
-Google Maps Platform will be accessed through a backend adapter for geocoding and
-route or travel-time estimates. Provider-specific details should remain inside that
-integration layer.
+Google Maps is accessed through a backend adapter for geocoding and route estimates.
+Provider-specific details remain inside that integration layer. Local development uses
+a deterministic mock adapter whose response advertises `isMock: true`.
 
 The development mock adapter returns simulated data. It must be labeled as such.
 Straight-line proximity can filter rough candidates, but it is not the same as road
@@ -590,8 +650,9 @@ single-load workflow is dependable.
 
 ## 11. Redis caching
 
-Redis is planned for selected short-lived cache-aside data and shared rate-limit
-counters. PostgreSQL remains authoritative.
+Redis currently caches derived geocoding and route-estimate responses with a configured
+TTL. PostgreSQL remains authoritative. Shared rate-limit counters, cache metrics, and
+mutation invalidation policies are Stage 8 work.
 
 A cache-aside read checks Redis, loads from the database or provider on a miss, then
 stores the result with a configured TTL. Mutations must invalidate or refresh affected
@@ -628,8 +689,8 @@ records exist for one truck. That case needs an explicit database-level conflict
 | 1 | Vite frontend, Express API, health endpoint, Docker services, configuration | Completed | Verified locally: TypeScript checks, API health checks, PostgreSQL/PostGIS, and Redis |
 | 2 | Design system, public pages, routing, authentication screens, dashboard shells, reusable UI | Completed — Batches 1–5 implemented; dashboards remain clearly labeled UI previews | Frontend TypeScript check and production build passed for Batches 1–5; dashboard browser-preview verification and project-owner visual review completed |
 | 3 | Registration, login, password hashing, JWT, role authorization, protected routes, and session lifecycle | Completed | Backend typecheck, 10 authentication integration tests, backend build, frontend typecheck/build, browser-flow verification, and project-owner confirmation completed |
-| 4 | PostgreSQL schema/migrations and core marketplace APIs | In progress — Batches 1–4 | Agency profile, truck fleet, driver, and availability migrations plus protected APIs are implemented. Backend typecheck and 31 authentication, agency, truck, driver, and availability integration tests passed locally; loads and dashboard integration remain planned |
-| 5 | Location model, PostGIS, geocoding, route adapter, geographic queries | Planned | Not yet |
+| 4 | PostgreSQL schema/migrations and core marketplace APIs | Completed — Batches 1–5 | Agency, truck, driver, availability, and load migrations plus protected APIs are implemented; role-scoped read-only dashboard data is connected. Full backend suite passed 33 integration tests locally. |
+| 5 | Location model, PostGIS, geocoding, route adapter, geographic queries | Completed | Generated geography columns, GIST indexes, nearby-open-load PostGIS query, mock/Google adapters, Redis route/geocode cache, and geospatial integration test are verified locally. |
 | 6 | Candidate filters, detour/time checks, scoring, explanations, and tests | Planned | Not yet |
 | 7 | Offers, bookings, transactions, idempotency, and shipment events | Planned | Not yet |
 | 8 | Redis caching, invalidation, rate limiting, metrics, and tests | Planned | Not yet |
@@ -855,13 +916,12 @@ implementation and measurement.
 ### Truthful project description while in progress
 
 **MoveNet — Logistics Marketplace (in progress)**
-Built a responsive React and TypeScript frontend foundation with Tailwind CSS,
-client-side public workflow and solution pages, reusable interface components, secure
-shipper/agency registration and login, protected dashboards, and an Express API backed
-by local PostgreSQL/PostGIS and Redis services. Implemented Argon2id password hashing,
-short-lived JWTs, rotating HttpOnly refresh sessions, database-backed agency profiles,
-secure truck-fleet APIs, and integration tests; designed the modular-monolith
-architecture for future matching and bookings.
+Built a responsive React and TypeScript frontend with protected role-scoped dashboard
+summaries, secure shipper/agency authentication, and an Express API backed by local
+PostgreSQL/PostGIS and Redis services. Implemented agency, truck, driver, availability,
+and load APIs with ownership checks and database constraints, plus PostGIS nearby-load
+filtering and clearly marked mock/Google routing adapters. Matching and bookings remain
+future stages.
 
 Only use this wording if it accurately describes work personally completed. Replace
 planning language with specific shipped features and verified outcomes as they are
@@ -869,13 +929,13 @@ implemented.
 
 ### LinkedIn project description draft
 
-MoveNet is a full-stack logistics marketplace project in development. Its current
-foundation includes a responsive React and TypeScript interface, public workflow and
-solution pages, secure shipper/agency authentication, protected dashboard shells, and
-an Express API with local PostgreSQL/PostGIS and Redis connectivity checks plus secure
-agency-profile persistence and scoped truck fleet APIs. The next implementation steps
-are driver, availability, and shipment data, then route-aware matching; measured
-outcomes will be added only when they exist.
+MoveNet is a full-stack logistics marketplace project in development. It includes a
+responsive React and TypeScript interface, secure shipper/agency authentication,
+role-scoped dashboard data, and protected Express APIs for agency, fleet, driver,
+availability, and load records. PostGIS indexes power nearby-open-load filtering, and
+the maps integration isolates Google Maps behind an adapter with explicitly labeled
+development mock responses. Route-aware matching, offers, and bookings are the next
+product stages; measured outcomes will be added only when they exist.
 
 ## 20. Future improvements
 

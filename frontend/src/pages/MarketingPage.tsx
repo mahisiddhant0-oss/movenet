@@ -50,24 +50,12 @@ type PageHeroProps = {
 
 const PageHero = ({ action, description, eyebrow, title }: PageHeroProps) => {
   return (
-    <section className="relative overflow-hidden border-b border-movenet-border bg-white">
-      <div
-        aria-hidden="true"
-        className="absolute -right-24 top-6 size-80 rounded-full bg-movenet-mint blur-3xl"
-      />
-      <div
-        aria-hidden="true"
-        className="absolute -bottom-28 -left-16 size-72 rounded-full bg-movenet-cloud blur-3xl"
-      />
-
-      <div className="relative mx-auto max-w-5xl px-6 py-20 text-center lg:px-8 lg:py-28">
-        <p className="inline-flex items-center gap-2 rounded-full border border-movenet-border bg-movenet-mint px-4 py-2 text-xs font-bold tracking-[0.14em] text-movenet-forest uppercase">
-          <span className="size-2 rounded-full bg-movenet-emerald" />
-          {eyebrow}
-        </p>
-        <h1 className="mx-auto mt-6 max-w-4xl text-4xl font-bold tracking-[-0.04em] text-movenet-text sm:text-5xl lg:text-6xl">
+    <section className="border-b-2 border-movenet-forest bg-white">
+      <div className="movenet-site-container py-20 text-center lg:py-28">
+        <h1 className="movenet-display mx-auto max-w-4xl text-4xl font-bold text-movenet-text sm:text-5xl lg:text-6xl">
           {title}
         </h1>
+        <p className="movenet-label mx-auto mt-5 max-w-2xl text-movenet-emerald">{eyebrow}</p>
         <p className="mx-auto mt-6 max-w-2xl text-lg leading-8 text-movenet-muted sm:text-xl">
           {description}
         </p>
@@ -84,12 +72,10 @@ const SectionHeading = ({
 }: Omit<PageHeroProps, "action">) => {
   return (
     <div className="max-w-2xl">
-      <p className="text-sm font-bold tracking-[0.14em] text-movenet-emerald uppercase">
-        {eyebrow}
-      </p>
-      <h2 className="mt-3 text-3xl font-bold tracking-tight text-movenet-text sm:text-4xl">
+      <h2 className="text-3xl font-bold tracking-tight text-movenet-text sm:text-4xl">
         {title}
       </h2>
+      <p className="movenet-label mt-3 text-movenet-emerald">{eyebrow}</p>
       <p className="mt-4 text-base leading-7 text-movenet-muted">
         {description}
       </p>
@@ -200,7 +186,7 @@ const HowItWorksPage = () => {
             <ArrowRight aria-hidden="true" className="size-4" />
           </Link>
         }
-        description="MoveNet is being designed to turn planned return journeys into clearer transport opportunities—one reliable workflow at a time."
+        description="MoveNet is being designed to turn planned return journeys into clearer transport opportunities, one reliable workflow at a time."
         eyebrow="How MoveNet is designed"
         title="From fragmented coordination to a clearer transport decision."
       />
@@ -312,26 +298,22 @@ const ShipperSolutionsPage = () => {
 
       <section className="border-y border-movenet-border bg-white">
         <div className="mx-auto grid max-w-7xl gap-6 px-6 py-20 lg:grid-cols-2 lg:px-8">
-          <article className="rounded-3xl border border-movenet-border bg-movenet-surface p-8">
-            <p className="text-sm font-bold tracking-[0.14em] text-movenet-muted uppercase">
-              Typical fragmented process
-            </p>
-            <h2 className="mt-4 text-2xl font-bold text-movenet-text">
+          <article className="border-2 border-movenet-forest bg-movenet-surface p-8">
+            <h2 className="text-2xl font-bold text-movenet-text">
               Calls, spreadsheets, and uncertain availability.
             </h2>
+            <p className="movenet-label mt-3">Typical fragmented process</p>
             <p className="mt-4 text-sm leading-7 text-movenet-muted">
               Coordination can be distributed across informal channels, making it
               harder to compare route, capacity, timing, and commercial decisions.
             </p>
           </article>
 
-          <article className="rounded-3xl bg-movenet-forest p-8 text-white">
-            <p className="text-sm font-bold tracking-[0.14em] text-movenet-mint uppercase">
-              MoveNet direction
-            </p>
-            <h2 className="mt-4 text-2xl font-bold">
+          <article className="border-2 border-movenet-forest bg-movenet-forest p-8 text-white">
+            <h2 className="text-2xl font-bold">
               Structured request, compatible options, transparent decision.
             </h2>
+            <p className="movenet-label mt-3 text-movenet-mint">MoveNet direction</p>
             <p className="mt-4 text-sm leading-7 text-movenet-mint/85">
               The goal is not to remove human judgment. It is to make the information
               needed for a transport decision easier to understand.
@@ -432,7 +414,7 @@ const AboutPage = () => {
             Read build principles
           </Button>
         }
-        description="MoveNet is being built as a careful, staged response to a fragmented logistics workflow—not as a finished product making unmeasured claims."
+        description="MoveNet is being built as a careful, staged response to a fragmented logistics workflow, not as a finished product making unmeasured claims."
         eyebrow="About MoveNet"
         title="Thoughtful technology for a complex logistics workflow."
       />

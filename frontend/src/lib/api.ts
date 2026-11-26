@@ -128,3 +128,16 @@ export const apiRequest = async <T>(
 
   return payload.data;
 };
+
+export const authenticatedApiRequest = <T>(
+  accessToken: string,
+  path: string,
+  options: RequestInit = {}
+): Promise<T> =>
+  apiRequest<T>(path, {
+    ...options,
+    headers: {
+      ...options.headers,
+      Authorization: `Bearer ${accessToken}`
+    }
+  });

@@ -13,7 +13,11 @@ export const availabilityRepository = {
         agencyId,
         truckId: input.truckId,
         originLabel: input.originLabel,
+        originLatitude: input.originCoordinates?.latitude ?? null,
+        originLongitude: input.originCoordinates?.longitude ?? null,
         destinationLabel: input.destinationLabel,
+        destinationLatitude: input.destinationCoordinates?.latitude ?? null,
+        destinationLongitude: input.destinationCoordinates?.longitude ?? null,
         availableFrom: input.availableFrom,
         availableUntil: input.availableUntil,
         ...(input.driverId === undefined ? {} : { driverId: input.driverId })
@@ -43,7 +47,9 @@ export const availabilityRepository = {
       data: {
         ...(input.driverId === undefined ? {} : { driverId: input.driverId }),
         ...(input.originLabel === undefined ? {} : { originLabel: input.originLabel }),
+        ...(input.originCoordinates === undefined ? {} : { originLatitude: input.originCoordinates.latitude, originLongitude: input.originCoordinates.longitude }),
         ...(input.destinationLabel === undefined ? {} : { destinationLabel: input.destinationLabel }),
+        ...(input.destinationCoordinates === undefined ? {} : { destinationLatitude: input.destinationCoordinates.latitude, destinationLongitude: input.destinationCoordinates.longitude }),
         ...(input.availableFrom === undefined ? {} : { availableFrom: input.availableFrom }),
         ...(input.availableUntil === undefined ? {} : { availableUntil: input.availableUntil }),
         ...(input.status === undefined ? {} : { status: input.status })

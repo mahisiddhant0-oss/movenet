@@ -33,7 +33,7 @@ type WorkspaceNavigationProps = {
 const WorkspaceNavigation = ({ items, onNavigate }: WorkspaceNavigationProps) => {
   return (
     <nav aria-label="Dashboard workspace previews" className="space-y-2">
-      <p className="px-3 pb-2 text-xs font-bold tracking-[0.14em] text-movenet-muted uppercase">
+      <p className="movenet-label px-3 pb-2">
         Workspace previews
       </p>
 
@@ -41,7 +41,7 @@ const WorkspaceNavigation = ({ items, onNavigate }: WorkspaceNavigationProps) =>
         <NavLink
           className={({ isActive }) =>
             [
-              "flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold transition",
+              "flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold motion-safe:transition active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-movenet-emerald",
               isActive
                 ? "bg-movenet-mint text-movenet-forest"
                 : "text-movenet-muted hover:bg-movenet-cloud hover:text-movenet-forest"
@@ -93,7 +93,7 @@ export const DashboardShell = ({
   return (
     <div className="min-h-screen bg-movenet-surface">
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 border-r border-movenet-border bg-white p-5 lg:flex lg:flex-col">
-        <Link className="flex items-center gap-3 rounded-xl" to="/">
+        <Link className="flex items-center gap-3 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-movenet-emerald" to="/">
           <span className="flex size-10 items-center justify-center rounded-xl bg-movenet-forest text-white shadow-sm">
             <Route aria-hidden="true" className="size-5" />
           </span>
@@ -112,12 +112,9 @@ export const DashboardShell = ({
         </div>
 
         <div className="rounded-2xl border border-movenet-border bg-movenet-surface p-4">
-          <p className="text-xs font-bold tracking-[0.12em] text-movenet-emerald uppercase">
-            Stage 3 · secure session
-          </p>
+          <p className="movenet-label text-movenet-emerald">Stage 4, marketplace data</p>
           <p className="mt-2 text-sm leading-6 text-movenet-muted">
-            You are signed in. Marketplace data will connect in the upcoming
-            Stage 4 build.
+            Your workspace reads only the resources authorized for your account.
           </p>
         </div>
       </aside>
@@ -134,7 +131,7 @@ export const DashboardShell = ({
           <aside className="relative flex h-full w-80 max-w-[85vw] flex-col bg-white p-5 shadow-2xl">
             <div className="flex items-center justify-between">
               <Link
-                className="flex items-center gap-3 rounded-xl"
+                className="flex items-center gap-3 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-movenet-emerald"
                 onClick={() => setIsMobileMenuOpen(false)}
                 to="/"
               >
@@ -167,7 +164,7 @@ export const DashboardShell = ({
       ) : null}
 
       <div className="min-h-screen lg:pl-72">
-        <header className="sticky top-0 z-30 border-b border-movenet-border bg-white/90 px-6 py-4 backdrop-blur-xl lg:px-10">
+        <header className="sticky top-0 z-30 border-b-2 border-movenet-forest bg-white px-6 py-4 lg:px-10">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <button
@@ -180,12 +177,10 @@ export const DashboardShell = ({
               </button>
 
               <div>
-                <p className="text-xs font-bold tracking-[0.14em] text-movenet-emerald uppercase">
-                  {roleLabel}
-                </p>
-                <h1 className="mt-1 text-lg font-bold tracking-tight text-movenet-text sm:text-xl">
+                <h1 className="text-lg font-bold tracking-tight text-movenet-text sm:text-xl">
                   {title}
                 </h1>
+                <p className="movenet-label mt-1 text-movenet-emerald">{roleLabel}</p>
               </div>
             </div>
 
@@ -219,8 +214,8 @@ export const DashboardShell = ({
         <main className="mx-auto max-w-6xl px-6 py-8 lg:px-10 lg:py-10">
           <div className="mb-8 rounded-2xl border border-movenet-border bg-white px-4 py-3 text-sm leading-6 text-movenet-muted">
             <span className="font-bold text-movenet-forest">Secure session:</span>{" "}
-            Your account is authenticated. Marketplace data will be connected in
-            Stage 4.
+            Your account is authenticated. Workspace records are scoped to your
+            own role and organization.
           </div>
 
           {logoutMessage ? (

@@ -104,7 +104,7 @@ export const Modal = ({
       <section
         aria-labelledby="modal-title"
         aria-modal="true"
-        className="relative z-10 w-full max-w-lg rounded-3xl border border-movenet-border bg-white p-6 shadow-2xl sm:p-8"
+        className="relative z-10 w-full max-w-lg border-2 border-movenet-forest bg-white p-6 sm:p-8"
         ref={dialogRef}
         role="dialog"
       >

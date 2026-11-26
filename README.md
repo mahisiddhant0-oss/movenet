@@ -19,20 +19,21 @@ journeys.
     rotation, protected routes, and logout are implemented.
   - Backend integration tests, frontend production build, and local browser-flow
     verification passed.
-- **Stage 4 — Database and core marketplace:** in progress.
-  - Batch 1 adds database-backed, agency-owned transport-provider profiles with
-    secure create, read, and update APIs.
-  - Batch 2 adds agency-owned truck registration, fleet listing, scoped truck
-    retrieval/editing, status-based retirement, and pagination.
-  - Batch 3 adds agency-owned driver management, scoped retrieval and editing,
-    licence-expiry validation, safe status deactivation, and pagination.
-  - Batch 4 adds published truck-availability windows with agency ownership, optional
-    active-driver assignment, and database-enforced overlap prevention.
-  - Loads and dashboard integration remain planned for later Stage 4 batches.
+- **Stage 4 — Database and core marketplace:** complete and verified locally.
+  - Agency profiles, trucks, drivers, truck availability, and shipper-owned loads
+    have migrated schemas, protected CRUD APIs, ownership checks, pagination, and
+    integration tests.
+  - Shipper and agency workspaces read their authorized marketplace records from the
+    live local API. Administrator data remains deliberately deferred to Stage 9.
+- **Stage 5 — Geospatial foundation:** complete and verified locally.
+  - Load and availability records support optional coordinates; PostGIS generated
+    geography columns and GIST indexes support nearby-open-load filtering.
+  - Backend geocoding and routing adapters support a clearly marked deterministic
+    mock provider for development and an opt-in Google Maps provider for deployment.
 
-MoveNet is not yet a live logistics marketplace. Secure accounts and database-backed
-users are implemented; loads, matching, offers, bookings, and production deployment
-remain planned for later stages.
+MoveNet is not yet a live logistics marketplace. Core marketplace and geospatial
+foundations are implemented locally; matching, offers, bookings, Redis optimization,
+administration, and production deployment remain planned stages.
 
 ## What is implemented
 
@@ -95,6 +96,19 @@ remain planned for later stages.
 - Published truck-availability APIs with timezone-aware start/end windows, optional
   active-driver assignment, status-based cancellation, and PostgreSQL exclusion
   constraints that prevent overlapping published truck or driver schedules.
+- Shipper-owned load posting, listing, retrieval, and updates, with validated cargo
+  details, payload capacity, pickup/delivery windows, optional coordinates, and
+  status-based cancellation.
+- Role-scoped dashboard data reads for shipper loads and agency profile/fleet/driver/
+  availability summaries. Admin dashboard data is intentionally not implemented.
+- PostGIS geography generated columns and GIST indexes for load pickup/delivery and
+  truck-availability origin/destination points.
+- Authenticated geocoding, route-estimate, and agency-only nearby-open-load endpoints.
+  The default deterministic mock provider returns `isMock: true`; it never represents
+  mock distances or coordinates as real-world values.
+- Redis-backed, cache-aside storage for derived geocoding and route responses. Redis
+  cache failure falls back to the selected routing provider; it is not a booking source
+  of truth. Cache metrics and rate limiting remain Stage 8 work.
 - Strict TypeScript checks for frontend and backend.
 
 ## Technology stack
@@ -173,6 +187,11 @@ The frontend runs at `http://localhost:5173`.
 | `http://localhost:5173/dashboard/admin` | Protected administrator dashboard shell |
 | `http://localhost:4000/api/v1/health` | API health response |
 | `http://localhost:4000/api/v1/health/dependencies` | PostgreSQL/PostGIS and Redis health response |
+| `POST http://localhost:4000/api/v1/loads` | Authenticated shipper load creation |
+| `GET http://localhost:4000/api/v1/loads` | Authenticated shipper-owned load list |
+| `POST http://localhost:4000/api/v1/geospatial/geocode` | Authenticated geocode through the selected provider |
+| `POST http://localhost:4000/api/v1/geospatial/route-estimate` | Authenticated route estimate through the selected provider |
+| `GET http://localhost:4000/api/v1/geospatial/loads-nearby` | Agency-only PostGIS nearby-open-load lookup |
 
 ## Verify the local environment
 
@@ -191,6 +210,9 @@ npm run test:agencies
 npm run test:trucks
 npm run test:drivers
 npm run test:availability
+npm run test:loads
+npm run test:geospatial
+npm test
 npm run build
 ```
 
@@ -222,9 +244,9 @@ database. It must never use the development `movenet` database for test cleanup.
 - Dashboard routes are protected in the browser for user experience. The Express API
   remains the authorization authority and verifies the current account state from the
   database on protected requests.
-- Dashboard pages intentionally show no live shipment, fleet, revenue, or user data
-  beyond the authenticated account name. The agency-profile, truck, and driver APIs
-  are ready, but their dashboard forms will be added in a later Stage 4 batch.
+- Shipper and agency dashboards display read-only records from their authorized APIs.
+  Creation and editing remain API-first in the current build; dashboard forms and
+  matching workflows are not yet implemented.
 - The About-page contact experience is a **local preview**: it does not send or store
   a message.
 - Public workflow and solution pages describe planned functionality, not live
@@ -234,10 +256,10 @@ database. It must never use the development `movenet` database for test cleanup.
 - Access tokens are short-lived and kept only in React memory. A separate opaque,
   rotating refresh token is sent in an HttpOnly, `SameSite=Lax` cookie and stored only
   as a hash in PostgreSQL.
-- Agency-profile, truck, driver, and availability ownership are enforced now.
-  Availability currently uses human-readable location labels only; PostGIS location
-  data and routing remain planned for Stage 5. Loads, offers, and bookings do not yet
-  exist, so their resource-level ownership checks remain future work.
+- Agency-profile, truck, driver, availability, and load ownership are enforced now.
+  Availability and loads accept optional coordinates, and Stage 5 adds PostGIS nearby
+  filtering plus adapter-based routing. Offers and bookings do not yet exist, so their
+  resource-level authorization remains future work.
 - PostgreSQL is planned as the source of truth for future bookings; Redis will not be
   used as booking authority.
 - Route matching, Google Maps integration, and PostGIS proximity logic are not

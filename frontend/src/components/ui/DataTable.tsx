@@ -29,11 +29,11 @@ export function DataTable<Row>({
   rows
 }: DataTableProps<Row>) {
   return (
-    <div className="overflow-hidden rounded-3xl border border-movenet-border bg-white shadow-sm">
+    <div className="overflow-hidden border-2 border-movenet-forest bg-white">
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-sm">
           {caption ? <caption className="sr-only">{caption}</caption> : null}
-          <thead className="border-b border-movenet-border bg-movenet-cloud text-xs font-bold tracking-[0.1em] text-movenet-muted uppercase">
+          <thead className="border-b-2 border-movenet-forest bg-movenet-cloud text-xs font-semibold text-movenet-muted">
             <tr>
               {columns.map((column) => (
                 <th

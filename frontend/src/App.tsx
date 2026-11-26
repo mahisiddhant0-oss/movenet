@@ -100,35 +100,21 @@ const LandingPage = () => {
       <main>
         <section
           aria-labelledby="hero-heading"
-          className="relative overflow-hidden border-b border-movenet-border bg-white"
+          className="movenet-route-rule bg-white"
           id="platform"
         >
-          <div
-            aria-hidden="true"
-            className="absolute -right-28 top-8 size-80 rounded-full bg-movenet-mint blur-3xl"
-          />
-          <div
-            aria-hidden="true"
-            className="absolute -left-24 bottom-0 size-72 rounded-full bg-movenet-cloud blur-3xl"
-          />
-
-          <div className="relative mx-auto grid max-w-7xl gap-14 px-6 py-18 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:px-8 lg:py-28">
+          <div className="movenet-site-container grid gap-10 py-16 lg:min-h-[calc(100vh-74px)] lg:grid-cols-[0.9fr_1.1fr] lg:items-center lg:py-20">
             <div>
-              <p className="inline-flex items-center gap-2 rounded-full border border-movenet-border bg-movenet-mint px-4 py-2 text-xs font-bold tracking-[0.14em] text-movenet-forest uppercase">
-                <span className="size-2 rounded-full bg-movenet-emerald" />
-                Return-trip logistics, rethought
-              </p>
-
               <h1
-                className="mt-6 max-w-3xl text-5xl font-bold tracking-[-0.045em] text-movenet-text sm:text-6xl lg:text-7xl"
+                className="movenet-display max-w-3xl text-5xl font-bold text-movenet-text sm:text-6xl lg:text-7xl"
                 id="hero-heading"
               >
                 Smarter routes.
-                <span className="block text-movenet-emerald">
-                  Better loads.
-                </span>
+                <span className="block">Better loads.</span>
                 Fewer empty miles.
               </h1>
+
+              <p className="movenet-kicker mt-5">Return-trip logistics, rethought</p>
 
               <p className="mt-6 max-w-2xl text-lg leading-8 text-movenet-muted sm:text-xl">
                 MoveNet is a logistics marketplace in development, designed to
@@ -150,7 +136,7 @@ const LandingPage = () => {
                 </Button>
 
                 <Link
-                  className="inline-flex items-center justify-center rounded-xl px-5 py-3 text-sm font-semibold text-movenet-forest transition hover:bg-movenet-mint"
+                  className="inline-flex items-center justify-center border-2 border-movenet-forest px-5 py-3 text-sm font-semibold text-movenet-forest hover:bg-movenet-mint"
                   to="/dashboard/shipper"
                 >
                   Preview a workspace
@@ -160,7 +146,7 @@ const LandingPage = () => {
               <div className="mt-10 grid max-w-2xl gap-4 sm:grid-cols-3">
                 {platformPrinciples.map(({ Icon, description, title }) => (
                   <div
-                    className="rounded-2xl border border-movenet-border bg-white/80 p-4 shadow-sm"
+                    className="border-t-2 border-movenet-forest bg-white p-4"
                     key={title}
                   >
                     <Icon
@@ -180,16 +166,14 @@ const LandingPage = () => {
 
             <aside
               aria-label="MoveNet matching concept"
-              className="rounded-[2rem] border border-movenet-border bg-white p-6 shadow-[0_24px_70px_rgba(18,61,42,0.14)] sm:p-8"
+              className="border-2 border-movenet-forest bg-white p-6 sm:p-8"
             >
               <div className="flex items-center justify-between gap-4">
                 <div>
-                  <p className="text-xs font-bold tracking-[0.14em] text-movenet-emerald uppercase">
-                    Journey intelligence
-                  </p>
-                  <h2 className="mt-2 text-xl font-bold text-movenet-forest">
+                  <h2 className="text-xl font-bold text-movenet-forest">
                     A clearer return journey
                   </h2>
+                  <p className="movenet-label mt-2 text-movenet-emerald">Journey intelligence</p>
                 </div>
 
                 <span className="rounded-full bg-movenet-mint px-3 py-1.5 text-xs font-bold text-movenet-forest">
@@ -197,7 +181,7 @@ const LandingPage = () => {
                 </span>
               </div>
 
-              <div className="mt-7 rounded-2xl bg-movenet-surface p-5">
+              <div className="mt-7 border border-movenet-border bg-movenet-surface p-5">
                 <div className="flex items-center gap-3">
                   <span className="flex size-10 items-center justify-center rounded-xl bg-white text-movenet-emerald shadow-sm">
                     <MapPin aria-hidden="true" className="size-5" />
@@ -245,7 +229,7 @@ const LandingPage = () => {
                 </div>
               </div>
 
-              <div className="mt-6 flex items-start gap-3 rounded-2xl border border-movenet-border bg-white p-4">
+              <div className="mt-6 flex items-start gap-3 border-t-2 border-movenet-emerald bg-white pt-4">
                 <CheckCircle2
                   aria-hidden="true"
                   className="mt-0.5 size-5 shrink-0 text-movenet-emerald"
@@ -261,19 +245,17 @@ const LandingPage = () => {
 
         <section
           aria-labelledby="workflow-heading"
-          className="mx-auto max-w-7xl px-6 py-20 lg:px-8"
+          className="movenet-site-container py-20"
           id="how-it-works"
         >
           <div className="max-w-2xl">
-            <p className="text-sm font-bold tracking-[0.14em] text-movenet-emerald uppercase">
-              The product workflow
-            </p>
             <h2
-              className="mt-3 text-3xl font-bold tracking-tight text-movenet-text sm:text-4xl"
+              className="text-3xl font-bold tracking-tight text-movenet-text sm:text-4xl"
               id="workflow-heading"
             >
               Built around a simple, auditable flow.
             </h2>
+            <p className="movenet-label mt-3 text-movenet-emerald">The product workflow</p>
             <p className="mt-4 text-base leading-7 text-movenet-muted">
               The first product version will focus on one reliable workflow
               before attempting advanced route optimization.
@@ -283,7 +265,7 @@ const LandingPage = () => {
           <div className="mt-10 grid gap-5 lg:grid-cols-3">
             {workflowSteps.map((step) => (
               <article
-                className="rounded-3xl border border-movenet-border bg-white p-7 shadow-sm"
+                className="border-t-2 border-movenet-forest bg-white p-7"
                 key={step.number}
               >
                 <span className="text-sm font-bold text-movenet-emerald">
@@ -305,17 +287,15 @@ const LandingPage = () => {
           className="border-y border-movenet-border bg-white"
           id="audiences"
         >
-          <div className="mx-auto max-w-7xl px-6 py-20 lg:px-8">
+          <div className="movenet-site-container py-20">
             <div className="flex max-w-2xl flex-col gap-4">
-              <p className="text-sm font-bold tracking-[0.14em] text-movenet-emerald uppercase">
-                Two sides, one better workflow
-              </p>
               <h2
                 className="text-3xl font-bold tracking-tight text-movenet-text sm:text-4xl"
                 id="audience-heading"
               >
                 Designed for the people moving India forward.
               </h2>
+              <p className="movenet-label text-movenet-emerald">Two sides, one better workflow</p>
             </div>
 
             <div className="mt-10 grid gap-6 md:grid-cols-2">
@@ -352,19 +332,17 @@ const LandingPage = () => {
         </section>
 
         <section
-          className="mx-auto max-w-7xl px-6 py-20 lg:px-8"
+          className="movenet-site-container py-20"
           id="get-started"
         >
-          <div className="rounded-[2rem] bg-movenet-forest px-7 py-12 text-white sm:px-12 sm:py-16">
-            <p className="text-sm font-bold tracking-[0.14em] text-movenet-mint uppercase">
-              Stage 2 · Frontend foundation
-            </p>
-            <h2 className="mt-4 max-w-3xl text-3xl font-bold tracking-tight sm:text-5xl">
+          <div className="border-2 border-movenet-forest bg-movenet-forest px-7 py-12 text-white sm:px-12 sm:py-16">
+            <h2 className="max-w-3xl text-3xl font-bold tracking-tight sm:text-5xl">
               Building logistics technology that is clear, practical, and
               trustworthy.
             </h2>
+            <p className="movenet-label mt-4 text-movenet-mint">Stage 2, frontend foundation</p>
             <p className="mt-5 max-w-2xl text-base leading-7 text-movenet-mint/85">
-              MoveNet is actively being developed step by step—from polished
+              MoveNet is actively being developed step by step, from polished
               interfaces to secure marketplace workflows and explainable route
               matching.
             </p>

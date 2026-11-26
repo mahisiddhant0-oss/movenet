@@ -27,3 +27,6 @@ pnpm-debug.log*
 
 # Private content planning
 /LINKEDIN_POST_STRATEGY.md
+
+# Local Hallmark visual-audit captures and review records
+/.hallmark/

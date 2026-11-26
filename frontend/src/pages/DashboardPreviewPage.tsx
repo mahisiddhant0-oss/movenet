@@ -1,284 +1,343 @@
 import {
   Building2,
   ClipboardList,
-  LayoutDashboard,
-  ShieldCheck,
+  Route,
   Truck,
   UsersRound,
   type LucideIcon
 } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
+import { useAuth } from "../app/providers/AuthProvider";
 import {
   DashboardShell,
   type DashboardNavigationItem
 } from "../components/layout/DashboardShell";
-import {
-  EmptyState,
-  ErrorState,
-  LoadingState
-} from "../components/ui/DataState";
+import { EmptyState, ErrorState, LoadingState } from "../components/ui/DataState";
+import { DataTable, type DataTableColumn } from "../components/ui/DataTable";
 import { DashboardSkeleton } from "../components/ui/LoadingSkeleton";
 import { StatusBadge } from "../components/ui/StatusBadge";
+import {
+  getAgencyOverview,
+  getMyLoads,
+  type AvailabilitySummary,
+  type LoadSummary
+} from "../features/marketplace/marketplaceApi";
+import { getApiErrorMessage } from "../lib/api";
 
 export type DashboardRole = "admin" | "agency" | "shipper";
 
-type PreviewState = "empty" | "error" | "loading";
-
-type FocusArea = {
+type MetricCardProps = {
   description: string;
   icon: LucideIcon;
-  title: string;
+  label: string;
+  value: number | string;
 };
 
-type DashboardConfig = {
-  emptyDescription: string;
-  emptyTitle: string;
-  focusAreas: FocusArea[];
-  roleLabel: string;
-  subtitle: string;
-  title: string;
+type LoadWorkspaceState = { loads: LoadSummary[]; total: number };
+
+type AgencyWorkspaceState = {
+  agencyName: string | null;
+  availabilities: AvailabilitySummary[];
+  drivers: number;
+  trucks: number;
 };
 
 const navigationItems: DashboardNavigationItem[] = [
+  { icon: ClipboardList, label: "Shipper workspace", to: "/dashboard/shipper" },
+  { icon: Truck, label: "Agency workspace", to: "/dashboard/agency" },
+  { icon: Building2, label: "Admin workspace", to: "/dashboard/admin" }
+];
+
+const dateTimeFormatter = new Intl.DateTimeFormat("en-IN", {
+  dateStyle: "medium",
+  timeStyle: "short"
+});
+
+const MetricCard = ({ description, icon: Icon, label, value }: MetricCardProps) => (
+  <article className="border border-movenet-border bg-white p-6 shadow-sm">
+    <div className="flex items-start justify-between gap-4">
+      <div>
+        <p className="text-sm font-medium text-movenet-muted">{label}</p>
+        <p className="mt-2 text-3xl font-bold tracking-tight text-movenet-forest">{value}</p>
+      </div>
+      <span className="flex size-10 items-center justify-center rounded-xl bg-movenet-mint text-movenet-emerald">
+        <Icon aria-hidden="true" className="size-5" />
+      </span>
+    </div>
+    <p className="mt-4 text-sm leading-6 text-movenet-muted">{description}</p>
+  </article>
+);
+
+const loadStatusVariant = (status: LoadSummary["status"]): "neutral" | "success" | "warning" => {
+  if (status === "OPEN") return "success";
+  if (status === "BOOKED") return "neutral";
+  return "warning";
+};
+
+const availabilityStatusVariant = (
+  status: AvailabilitySummary["status"]
+): "success" | "warning" => (status === "PUBLISHED" ? "success" : "warning");
+
+const loadColumns: DataTableColumn<LoadSummary>[] = [
   {
-    icon: ClipboardList,
-    label: "Shipper workspace",
-    to: "/dashboard/shipper"
+    id: "shipment",
+    header: "Shipment",
+    cell: (load) => (
+      <div>
+        <p className="font-semibold text-movenet-forest">{load.title}</p>
+        <p className="mt-1 text-xs text-movenet-muted">
+          {load.requiredCapacityKg.toLocaleString("en-IN")} kg required
+        </p>
+      </div>
+    )
   },
   {
-    icon: Truck,
-    label: "Agency workspace",
-    to: "/dashboard/agency"
+    id: "route",
+    header: "Route",
+    cell: (load) => <span>{load.pickupLabel} to {load.deliveryLabel}</span>
   },
   {
-    icon: ShieldCheck,
-    label: "Admin workspace",
-    to: "/dashboard/admin"
+    id: "status",
+    header: "Status",
+    cell: (load) => (
+      <StatusBadge variant={loadStatusVariant(load.status)}>
+        {load.status.toLowerCase()}
+      </StatusBadge>
+    )
   }
 ];
 
-const dashboardConfigs: Record<DashboardRole, DashboardConfig> = {
-  shipper: {
-    roleLabel: "Shipper workspace",
-    title: "Plan every shipment with clarity.",
-    subtitle:
-      "This is the future home for shipment requests, transport offers, and booking updates.",
-    emptyTitle: "No shipment data is connected yet",
-    emptyDescription:
-      "Load posting and shipment retrieval will be added with the Stage 4 marketplace APIs.",
-    focusAreas: [
-      {
-        icon: ClipboardList,
-        title: "My shipments",
-        description:
-          "Create, review, and track transportation requirements in one place."
-      },
-      {
-        icon: Building2,
-        title: "Transport offers",
-        description:
-          "Compare provider offers only after real marketplace data is available."
-      },
-      {
-        icon: LayoutDashboard,
-        title: "Booking history",
-        description:
-          "See confirmed booking and shipment-event history after booking workflows exist."
-      }
-    ]
+const availabilityColumns: DataTableColumn<AvailabilitySummary>[] = [
+  {
+    id: "route",
+    header: "Planned route",
+    cell: (availability) => (
+      <div>
+        <p className="font-semibold text-movenet-forest">
+          {availability.originLabel} to {availability.destinationLabel}
+        </p>
+        <p className="mt-1 text-xs text-movenet-muted">
+          Available from {dateTimeFormatter.format(new Date(availability.availableFrom))}
+        </p>
+      </div>
+    )
   },
-  agency: {
-    roleLabel: "Transport agency workspace",
-    title: "Turn planned capacity into useful journeys.",
-    subtitle:
-      "This workspace will bring fleet availability, compatible loads, and operational visibility together.",
-    emptyTitle: "No fleet or load data is connected yet",
-    emptyDescription:
-      "Truck, driver, availability, and load APIs are scheduled for the Stage 4 marketplace build.",
-    focusAreas: [
-      {
-        icon: Truck,
-        title: "Fleet availability",
-        description:
-          "Publish truck capacity and planned return movement with the right context."
-      },
-      {
-        icon: ClipboardList,
-        title: "Compatible loads",
-        description:
-          "Review route-aware load opportunities after matching is implemented."
-      },
-      {
-        icon: UsersRound,
-        title: "Drivers and operations",
-        description:
-          "Manage driver context and operational information in later marketplace stages."
-      }
-    ]
+  {
+    id: "until",
+    header: "Available until",
+    cell: (availability) => dateTimeFormatter.format(new Date(availability.availableUntil))
   },
-  admin: {
-    roleLabel: "Platform administration workspace",
-    title: "Keep the marketplace reliable and accountable.",
-    subtitle:
-      "This workspace will support verification, oversight, reporting, and clear operational follow-up.",
-    emptyTitle: "No platform records are connected yet",
-    emptyDescription:
-      "Administrative APIs and audit records are planned for Stage 9 after the marketplace workflow exists.",
-    focusAreas: [
-      {
-        icon: Building2,
-        title: "Agency verification",
-        description:
-          "Review agency records and verification workflows when they are implemented."
-      },
-      {
-        icon: UsersRound,
-        title: "User oversight",
-        description:
-          "View account and platform operations only through future authorized admin APIs."
-      },
-      {
-        icon: LayoutDashboard,
-        title: "Platform reporting",
-        description:
-          "Show measured platform health and reports after reliable data collection exists."
-      }
-    ]
+  {
+    id: "status",
+    header: "Status",
+    cell: (availability) => (
+      <StatusBadge variant={availabilityStatusVariant(availability.status)}>
+        {availability.status.toLowerCase()}
+      </StatusBadge>
+    )
   }
-};
-
-const stateOptions: { label: string; value: PreviewState }[] = [
-  { label: "Empty", value: "empty" },
-  { label: "Loading", value: "loading" },
-  { label: "Error", value: "error" }
 ];
 
-type DashboardPreviewPageProps = {
-  role: DashboardRole;
-};
+type DashboardPreviewPageProps = { role: DashboardRole };
 
 export const DashboardPreviewPage = ({ role }: DashboardPreviewPageProps) => {
-  const [previewState, setPreviewState] = useState<PreviewState>("empty");
-  const config = dashboardConfigs[role];
+  const { accessToken } = useAuth();
+  const [agencyWorkspace, setAgencyWorkspace] = useState<AgencyWorkspaceState | null>(null);
+  const [loadWorkspace, setLoadWorkspace] = useState<LoadWorkspaceState | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(role !== "admin");
+
+  const loadWorkspaceData = useCallback(async (): Promise<void> => {
+    if (!accessToken || role === "admin") return;
+
+    setIsLoading(true);
+    setErrorMessage(null);
+
+    try {
+      if (role === "shipper") {
+        const result = await getMyLoads(accessToken);
+        setLoadWorkspace({ loads: result.loads, total: result.pagination.total });
+      } else {
+        const result = await getAgencyOverview(accessToken);
+        setAgencyWorkspace({
+          agencyName: result.agency?.businessName ?? null,
+          availabilities: result.availabilities,
+          drivers: result.drivers.length,
+          trucks: result.trucks.length
+        });
+      }
+    } catch (error) {
+      setErrorMessage(
+        getApiErrorMessage(error, "We could not load this workspace. Please try again.")
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }, [accessToken, role]);
+
+  useEffect(() => {
+    void loadWorkspaceData();
+  }, [loadWorkspaceData]);
+
   const roleNavigationItems = navigationItems.filter(
     (item) => item.to === `/dashboard/${role}`
   );
+  const roleLabel =
+    role === "agency"
+      ? "Transport agency workspace"
+      : role === "shipper"
+        ? "Shipper workspace"
+        : "Platform administration workspace";
 
-  const renderDataState = () => {
-    if (previewState === "loading") {
+  const content = (() => {
+    if (role === "admin") {
+      return (
+        <EmptyState
+          description="Administration is deliberately unavailable until Stage 9 introduces authorized oversight and audit records."
+          title="Administration is not connected yet"
+        />
+      );
+    }
+
+    if (isLoading) {
       return (
         <div className="space-y-5">
           <LoadingState
-            description="This local preview shows the loading state that will be used while future dashboard APIs are responding. No request is being made now."
-            title="Preparing workspace data"
+            description="Retrieving only the marketplace records available to your account."
+            title="Loading your workspace"
           />
           <DashboardSkeleton />
         </div>
       );
     }
 
-    if (previewState === "error") {
+    if (errorMessage) {
       return (
         <ErrorState
-          description="This is a visual error-state preview only. No API request has failed because dashboard data is not connected yet."
+          action={
+            <button
+              className="rounded-xl bg-movenet-forest px-4 py-2 text-sm font-semibold text-white"
+              onClick={() => void loadWorkspaceData()}
+              type="button"
+            >
+              Try again
+            </button>
+          }
+          description={errorMessage}
           title="Unable to load workspace data"
         />
       );
     }
 
-    return (
-      <EmptyState
-        description={config.emptyDescription}
-        title={config.emptyTitle}
-      />
-    );
-  };
+    if (role === "shipper" && loadWorkspace) {
+      return (
+        <>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <MetricCard
+              description="Load records created by your shipper account."
+              icon={ClipboardList}
+              label="My shipments"
+              value={loadWorkspace.total}
+            />
+            <MetricCard
+              description="Open records can be considered for future matching."
+              icon={Route}
+              label="Next step"
+              value="Match later"
+            />
+          </div>
+          <section aria-labelledby="shipments-heading" className="mt-8">
+            <div className="mb-4 flex items-end justify-between gap-4">
+              <div>
+                <h2 className="text-2xl font-bold tracking-tight text-movenet-text" id="shipments-heading">
+                  Recent shipments
+                </h2>
+                <p className="mt-2 text-sm text-movenet-muted">Your latest five shipment requests.</p>
+              </div>
+              <StatusBadge variant="success">Live API data</StatusBadge>
+            </div>
+            <DataTable
+              caption="Recent shipment requests"
+              columns={loadColumns}
+              emptyContent={<EmptyState description="Create your first shipment through the load API to see it here." title="No shipments yet" />}
+              getRowKey={(load) => load.id}
+              rows={loadWorkspace.loads}
+            />
+          </section>
+        </>
+      );
+    }
+
+    if (role === "agency" && agencyWorkspace) {
+      return (
+        <>
+          <div className="flex flex-col justify-between gap-4 border border-movenet-border bg-white p-6 shadow-sm sm:flex-row sm:items-end">
+            <div>
+              <p className="text-sm font-medium text-movenet-muted">Agency profile</p>
+              <h2 className="mt-2 text-2xl font-bold tracking-tight text-movenet-text">
+                {agencyWorkspace.agencyName ?? "Profile not created"}
+              </h2>
+              <p className="mt-2 text-sm leading-6 text-movenet-muted">
+                {agencyWorkspace.agencyName
+                  ? "Fleet records below are scoped to this agency."
+                  : "Create your agency profile before adding fleet records."}
+              </p>
+            </div>
+            <StatusBadge variant={agencyWorkspace.agencyName ? "success" : "warning"}>
+              {agencyWorkspace.agencyName ? "Profile ready" : "Action required"}
+            </StatusBadge>
+          </div>
+          <div className="mt-5 grid gap-5 sm:grid-cols-2">
+            <MetricCard description="Registered agency trucks, up to the current page limit." icon={Truck} label="Fleet records" value={agencyWorkspace.trucks} />
+            <MetricCard description="Registered agency drivers, up to the current page limit." icon={UsersRound} label="Driver records" value={agencyWorkspace.drivers} />
+          </div>
+          <section aria-labelledby="availability-heading" className="mt-8">
+            <div className="mb-4 flex items-end justify-between gap-4">
+              <div>
+                <h2 className="text-2xl font-bold tracking-tight text-movenet-text" id="availability-heading">
+                  Published availability
+                </h2>
+                <p className="mt-2 text-sm text-movenet-muted">The next five planned routes from your agency.</p>
+              </div>
+              <StatusBadge variant="success">Live API data</StatusBadge>
+            </div>
+            <DataTable
+              caption="Published truck availability"
+              columns={availabilityColumns}
+              emptyContent={<EmptyState description="Publish a truck route and time window through the availability API to see it here." title="No availability yet" />}
+              getRowKey={(availability) => availability.id}
+              rows={agencyWorkspace.availabilities}
+            />
+          </section>
+        </>
+      );
+    }
+
+    return null;
+  })();
 
   return (
-    <DashboardShell
-      navigationItems={roleNavigationItems}
-      roleLabel={config.roleLabel}
-      title="MoveNet workspace"
-    >
-      <section aria-labelledby="dashboard-preview-heading">
-        <div className="flex flex-col justify-between gap-6 rounded-3xl border border-movenet-border bg-white p-7 shadow-sm sm:p-8 lg:flex-row lg:items-end">
-          <div className="max-w-2xl">
-            <p className="text-sm font-bold tracking-[0.14em] text-movenet-emerald uppercase">
-              {config.roleLabel}
-            </p>
-            <h2
-              className="mt-3 text-3xl font-bold tracking-tight text-movenet-text sm:text-4xl"
-              id="dashboard-preview-heading"
-            >
-              {config.title}
-            </h2>
-            <p className="mt-4 text-base leading-7 text-movenet-muted">
-              {config.subtitle}
-            </p>
-          </div>
-
-          <StatusBadge variant="warning">Data connection: pending</StatusBadge>
-        </div>
-
-        <div className="mt-8 grid gap-5 md:grid-cols-3">
-          {config.focusAreas.map(({ description, icon: Icon, title }) => (
-            <article
-              className="rounded-3xl border border-movenet-border bg-white p-6 shadow-sm"
-              key={title}
-            >
-              <span className="flex size-11 items-center justify-center rounded-2xl bg-movenet-mint text-movenet-emerald">
-                <Icon aria-hidden="true" className="size-5" />
-              </span>
-              <h3 className="mt-6 text-lg font-bold text-movenet-forest">
-                {title}
-              </h3>
-              <p className="mt-3 text-sm leading-6 text-movenet-muted">
-                {description}
-              </p>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section aria-labelledby="state-preview-heading" className="mt-10">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+    <DashboardShell navigationItems={roleNavigationItems} roleLabel={roleLabel} title="MoveNet workspace">
+      <section aria-labelledby="workspace-heading">
+        <div className="flex flex-col justify-between gap-5 border-b-2 border-movenet-forest pb-7 sm:flex-row sm:items-end">
           <div>
-            <p className="text-sm font-bold tracking-[0.14em] text-movenet-emerald uppercase">
-              Reusable feedback states
-            </p>
-            <h2
-              className="mt-2 text-2xl font-bold tracking-tight text-movenet-text"
-              id="state-preview-heading"
-            >
-              Design for every data outcome.
+            <h2 className="text-3xl font-bold tracking-tight text-movenet-text sm:text-4xl" id="workspace-heading">
+              {role === "agency"
+                ? "Operational clarity for every route."
+                : role === "shipper"
+                  ? "Plan each shipment with clarity."
+                  : "Reliable marketplace oversight."}
             </h2>
+            <p className="mt-4 max-w-2xl text-base leading-7 text-movenet-muted">
+              {role === "admin"
+                ? "Administrative features are staged after the core marketplace workflow."
+                : "This workspace uses authenticated marketplace APIs and shows only resources your account can access."}
+            </p>
           </div>
-
-          <div
-            aria-label="Preview data state"
-            className="inline-flex rounded-xl border border-movenet-border bg-white p-1"
-            role="group"
-          >
-            {stateOptions.map((option) => (
-              <button
-                aria-pressed={previewState === option.value}
-                className={
-                  previewState === option.value
-                    ? "rounded-lg bg-movenet-forest px-3 py-2 text-sm font-semibold text-white"
-                    : "rounded-lg px-3 py-2 text-sm font-semibold text-movenet-muted transition hover:bg-movenet-mint hover:text-movenet-forest"
-                }
-                key={option.value}
-                onClick={() => setPreviewState(option.value)}
-                type="button"
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
+          {role !== "admin" ? <StatusBadge variant="success">Marketplace connected</StatusBadge> : null}
         </div>
-
-        <div className="mt-6">{renderDataState()}</div>
+        <div className="mt-8">{content}</div>
       </section>
     </DashboardShell>
   );

@@ -1,0 +1,82 @@
+import type { Load, LoadStatus } from "../../generated/prisma/client.js";
+
+export type Coordinates = { latitude: number; longitude: number };
+
+export type CreateLoadInput = {
+  title: string;
+  cargoDescription: string;
+  requiredCapacityKg: number;
+  pickupLabel: string;
+  pickupCoordinates?: Coordinates | undefined;
+  deliveryLabel: string;
+  deliveryCoordinates?: Coordinates | undefined;
+  pickupWindowStart: Date;
+  pickupWindowEnd: Date;
+  deliveryWindowStart: Date;
+  deliveryWindowEnd: Date;
+};
+
+export type UpdateLoadInput = {
+  title?: string | undefined;
+  cargoDescription?: string | undefined;
+  requiredCapacityKg?: number | undefined;
+  pickupLabel?: string | undefined;
+  pickupCoordinates?: Coordinates | undefined;
+  deliveryLabel?: string | undefined;
+  deliveryCoordinates?: Coordinates | undefined;
+  pickupWindowStart?: Date | undefined;
+  pickupWindowEnd?: Date | undefined;
+  deliveryWindowStart?: Date | undefined;
+  deliveryWindowEnd?: Date | undefined;
+  status?: LoadStatus | undefined;
+};
+export type ListLoadInput = { page: number; pageSize: number; status?: LoadStatus | undefined };
+
+export type LoadSummary = Pick<
+  Load,
+  | "id"
+  | "title"
+  | "cargoDescription"
+  | "requiredCapacityKg"
+  | "pickupLabel"
+  | "deliveryLabel"
+  | "pickupWindowStart"
+  | "pickupWindowEnd"
+  | "deliveryWindowStart"
+  | "deliveryWindowEnd"
+  | "status"
+  | "createdAt"
+  | "updatedAt"
+> & {
+  pickupCoordinates: Coordinates | null;
+  deliveryCoordinates: Coordinates | null;
+};
+
+export type LoadList = { loads: LoadSummary[]; pagination: { page: number; pageSize: number; total: number; totalPages: number } };
+
+const decimalToNumber = (value: { toString(): string } | null): number | null =>
+  value === null ? null : Number(value.toString());
+
+export const toLoadSummary = (load: Load): LoadSummary => ({
+  id: load.id,
+  title: load.title,
+  cargoDescription: load.cargoDescription,
+  requiredCapacityKg: load.requiredCapacityKg,
+  pickupLabel: load.pickupLabel,
+  pickupCoordinates:
+    decimalToNumber(load.pickupLatitude) === null || decimalToNumber(load.pickupLongitude) === null
+      ? null
+      : { latitude: decimalToNumber(load.pickupLatitude)!, longitude: decimalToNumber(load.pickupLongitude)! },
+  deliveryLabel: load.deliveryLabel,
+  deliveryCoordinates:
+    decimalToNumber(load.deliveryLatitude) === null || decimalToNumber(load.deliveryLongitude) === null
+      ? null
+      : { latitude: decimalToNumber(load.deliveryLatitude)!, longitude: decimalToNumber(load.deliveryLongitude)! },
+  pickupWindowStart: load.pickupWindowStart,
+  pickupWindowEnd: load.pickupWindowEnd,
+  deliveryWindowStart: load.deliveryWindowStart,
+  deliveryWindowEnd: load.deliveryWindowEnd,
+  status: load.status,
+  createdAt: load.createdAt,
+  updatedAt: load.updatedAt
+});

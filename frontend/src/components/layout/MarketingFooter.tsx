@@ -10,11 +10,11 @@ const footerLinks = [
 
 export const MarketingFooter = () => {
   return (
-    <footer className="border-t border-movenet-border bg-white">
-      <div className="mx-auto grid max-w-7xl gap-10 px-6 py-12 lg:grid-cols-[1fr_auto] lg:px-8">
+    <footer className="border-t-2 border-movenet-forest bg-white">
+      <div className="movenet-site-container grid gap-10 py-12 lg:grid-cols-[1fr_auto]">
         <div>
-          <Link className="inline-flex items-center gap-3 rounded-xl" to="/">
-            <span className="flex size-10 items-center justify-center rounded-xl bg-movenet-forest text-white shadow-sm">
+          <Link className="inline-flex items-center gap-3" to="/">
+            <span className="flex size-10 items-center justify-center border-2 border-movenet-forest bg-movenet-forest text-white">
               <Route aria-hidden="true" className="size-5" />
             </span>
             <span>
@@ -47,7 +47,7 @@ export const MarketingFooter = () => {
       </div>
 
       <div className="border-t border-movenet-border">
-        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-6 py-5 text-xs text-movenet-muted sm:flex-row sm:items-center sm:justify-between lg:px-8">
+        <div className="movenet-site-container flex flex-col gap-2 py-5 text-xs text-movenet-muted sm:flex-row sm:items-center sm:justify-between">
           <p>MoveNet is in active development; marketplace features are not live yet.</p>
           <p>Built with clarity, safety, and explainability in mind.</p>
         </div>

@@ -96,27 +96,16 @@ export const LoginPage = () => {
 
       <main className="mx-auto grid min-h-[calc(100vh-73px)] max-w-7xl lg:grid-cols-[0.9fr_1.1fr]">
         <aside className="relative hidden overflow-hidden bg-movenet-forest px-12 py-16 text-white lg:flex lg:flex-col lg:justify-between">
-          <div
-            aria-hidden="true"
-            className="absolute -right-24 top-10 size-72 rounded-full bg-movenet-emerald/40 blur-3xl"
-          />
-          <div
-            aria-hidden="true"
-            className="absolute -bottom-28 -left-20 size-80 rounded-full bg-movenet-mint/15 blur-3xl"
-          />
-
           <div className="relative">
             <span className="flex size-12 items-center justify-center rounded-2xl bg-white/10 text-movenet-mint">
               <Route aria-hidden="true" className="size-6" />
             </span>
 
-            <p className="mt-10 text-sm font-bold tracking-[0.14em] text-movenet-mint uppercase">
-              Welcome back
-            </p>
-
-            <h1 className="mt-4 max-w-md text-5xl font-bold tracking-tight">
+            <h1 className="mt-10 max-w-md text-5xl font-bold tracking-tight">
               Better movement begins with clearer decisions.
             </h1>
+
+            <p className="movenet-label mt-5 text-movenet-mint">Welcome back</p>
 
             <p className="mt-6 max-w-md text-base leading-7 text-movenet-mint/85">
               MoveNet is being designed to make return-trip logistics more
@@ -150,13 +139,11 @@ export const LoginPage = () => {
 
         <section className="flex items-center px-6 py-12 sm:px-10 lg:px-16">
           <div className="mx-auto w-full max-w-md">
-            <p className="text-sm font-bold tracking-[0.14em] text-movenet-emerald uppercase">
-              Sign in
-            </p>
-
-            <h2 className="mt-3 text-3xl font-bold tracking-tight text-movenet-text">
+            <h2 className="text-3xl font-bold tracking-tight text-movenet-text">
               Continue to MoveNet
             </h2>
+
+            <p className="movenet-label mt-3 text-movenet-emerald">Sign in</p>
 
             <p className="mt-3 text-sm leading-6 text-movenet-muted">
               Sign in with the work email and password you used to create your

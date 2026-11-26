@@ -10,14 +10,14 @@ redisClient.on("error", (error: Error) => {
   console.error("Redis client error:", error.message);
 });
 
-const connectRedis = async (): Promise<void> => {
+export const ensureRedisConnection = async (): Promise<void> => {
   if (!redisClient.isOpen) {
     await redisClient.connect();
   }
 };
 
 export const checkRedisConnection = async (): Promise<string> => {
-  await connectRedis();
+  await ensureRedisConnection();
 
   return redisClient.ping();
 };

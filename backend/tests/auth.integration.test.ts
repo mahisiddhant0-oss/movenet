@@ -11,6 +11,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { UserStatus } from "../src/generated/prisma/client.js";
 import { prisma } from "../src/integrations/prisma/client.js";
+import { clearTestDatabase } from "./database-cleanup.js";
 import { requireAuthentication } from "../src/middleware/authentication.js";
 import { requireRoles } from "../src/middleware/authorization.js";
 import { isAppError } from "../src/shared/errors/app-error.js";
@@ -99,12 +100,7 @@ const register = async (role: "agency" | "shipper" = "shipper") => {
 };
 
 beforeEach(async () => {
-  await prisma.truckAvailability.deleteMany();
-  await prisma.driver.deleteMany();
-  await prisma.truck.deleteMany();
-  await prisma.agency.deleteMany();
-  await prisma.refreshSession.deleteMany();
-  await prisma.user.deleteMany();
+  await clearTestDatabase();
 });
 
 afterAll(async () => {

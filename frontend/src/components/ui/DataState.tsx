@@ -31,15 +31,15 @@ const StateCard = ({
   return (
     <section
       aria-live={role ? "polite" : undefined}
-      className="rounded-3xl border border-dashed border-movenet-border bg-white px-6 py-12 text-center shadow-sm sm:px-10"
+      className="border-2 border-dashed border-movenet-forest bg-white px-6 py-12 text-center sm:px-10"
       role={role}
     >
       <span
-        className={`mx-auto flex size-12 items-center justify-center rounded-2xl ${iconClassName}`}
+        className={`mx-auto flex size-12 items-center justify-center border border-current ${iconClassName}`}
       >
         <Icon
           aria-hidden="true"
-          className={spinning ? "size-6 animate-spin" : "size-6"}
+          className={spinning ? "size-6 motion-safe:animate-spin" : "size-6"}
         />
       </span>
 

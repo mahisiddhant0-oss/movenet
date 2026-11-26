@@ -4,6 +4,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { createApp } from "../src/app.js";
 import { prisma } from "../src/integrations/prisma/client.js";
+import { clearTestDatabase } from "./database-cleanup.js";
 
 const app = createApp();
 const password = "secure-passphrase-for-movenet-tests";
@@ -30,12 +31,7 @@ const payload = (truckId: string, driverId?: string) => ({
 });
 
 beforeEach(async () => {
-  await prisma.truckAvailability.deleteMany();
-  await prisma.driver.deleteMany();
-  await prisma.truck.deleteMany();
-  await prisma.agency.deleteMany();
-  await prisma.refreshSession.deleteMany();
-  await prisma.user.deleteMany();
+  await clearTestDatabase();
 });
 afterAll(async () => prisma.$disconnect());
 

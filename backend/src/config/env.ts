@@ -39,7 +39,10 @@ const environmentSchema = z.object({
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(30).default(7),
   AUTH_COOKIE_SECURE: z.enum(["true", "false"]).optional(),
   JWT_ISSUER: z.string().trim().min(1).default("movenet-api"),
-  JWT_AUDIENCE: z.string().trim().min(1).default("movenet-web")
+  JWT_AUDIENCE: z.string().trim().min(1).default("movenet-web"),
+  MAPS_PROVIDER: z.enum(["mock", "google"]).default("mock"),
+  GOOGLE_MAPS_API_KEY: z.string().trim().min(1).optional(),
+  ROUTING_CACHE_TTL_SECONDS: z.coerce.number().int().min(60).max(86_400).default(900)
 });
 
 const parsedEnvironment = environmentSchema.safeParse(process.env);
@@ -61,6 +64,10 @@ const authCookieSecure =
 
 if (configuredEnvironment.NODE_ENV === "production" && !authCookieSecure) {
   throw new Error("AUTH_COOKIE_SECURE must be true in production.");
+}
+
+if (configuredEnvironment.MAPS_PROVIDER === "google" && !configuredEnvironment.GOOGLE_MAPS_API_KEY) {
+  throw new Error("GOOGLE_MAPS_API_KEY is required when MAPS_PROVIDER is google.");
 }
 
 export const env = {

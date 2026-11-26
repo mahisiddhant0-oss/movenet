@@ -19,13 +19,13 @@ const publicPaths = [
 
 const Brand = () => {
   return (
-    <Link className="flex items-center gap-3 rounded-xl" to="/">
-      <span className="flex size-10 items-center justify-center rounded-xl bg-movenet-forest text-white shadow-sm">
+    <Link className="flex items-center gap-3" to="/">
+      <span className="flex size-10 items-center justify-center border-2 border-movenet-forest bg-movenet-forest text-white">
         <Route aria-hidden="true" className="size-5" />
       </span>
 
-      <span>
-        <span className="block text-base font-bold tracking-tight text-movenet-forest">
+      <span className="min-w-0">
+        <span className="block text-base font-bold tracking-[-0.04em] text-movenet-forest">
           MoveNet
         </span>
         <span className="block text-xs font-medium text-movenet-muted">
@@ -47,12 +47,12 @@ export const MarketingHeader = () => {
 
   if (!isPublicPage) {
     return (
-      <header className="border-b border-movenet-border bg-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4 lg:px-8">
+      <header className="border-b-2 border-movenet-forest bg-white">
+        <div className="movenet-site-container flex items-center justify-between py-4">
           <Brand />
 
           <Link
-            className="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-movenet-forest transition hover:bg-movenet-mint"
+            className="inline-flex items-center gap-2 border-b-2 border-transparent px-1 py-2 text-sm font-semibold text-movenet-forest hover:border-movenet-emerald"
             to="/"
           >
             <ArrowLeft aria-hidden="true" className="size-4" />
@@ -64,8 +64,8 @@ export const MarketingHeader = () => {
   }
 
   return (
-    <header className="sticky top-0 z-50 border-b border-movenet-border/80 bg-white/90 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4 lg:px-8">
+    <header className="sticky top-0 z-50 border-b-2 border-movenet-forest bg-white">
+      <div className="movenet-site-container flex items-center justify-between py-4">
         <Brand />
 
         <nav aria-label="Primary navigation" className="hidden items-center gap-1 md:flex">
@@ -73,10 +73,10 @@ export const MarketingHeader = () => {
             <NavLink
               className={({ isActive }) =>
                 [
-                  "rounded-lg px-3 py-2 text-sm font-medium transition",
+                  "border-b-2 border-transparent px-3 py-2 text-sm font-medium",
                   isActive
-                    ? "bg-movenet-mint text-movenet-forest"
-                    : "text-movenet-muted hover:bg-movenet-mint hover:text-movenet-forest"
+                    ? "border-movenet-emerald text-movenet-forest"
+                    : "text-movenet-muted hover:border-movenet-border hover:text-movenet-forest"
                 ].join(" ")
               }
               key={item.to}
@@ -89,14 +89,14 @@ export const MarketingHeader = () => {
 
         <div className="hidden items-center gap-2 md:flex">
           <Link
-            className="rounded-xl px-4 py-2.5 text-sm font-semibold text-movenet-forest transition hover:bg-movenet-mint"
+            className="border-b-2 border-transparent px-3 py-2.5 text-sm font-semibold text-movenet-forest hover:border-movenet-emerald"
             to="/login"
           >
             Sign in
           </Link>
 
           <Link
-            className="rounded-xl bg-movenet-forest px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-movenet-emerald"
+            className="border-2 border-movenet-forest bg-movenet-forest px-4 py-2.5 text-sm font-semibold text-white hover:bg-movenet-emerald"
             to="/register"
           >
             Get started
@@ -109,7 +109,7 @@ export const MarketingHeader = () => {
           aria-label={
             isMenuOpen ? "Close navigation menu" : "Open navigation menu"
           }
-          className="inline-flex size-10 items-center justify-center rounded-xl border border-movenet-border text-movenet-forest transition hover:bg-movenet-mint md:hidden"
+          className="inline-flex size-10 items-center justify-center border-2 border-movenet-forest text-movenet-forest hover:bg-movenet-mint md:hidden"
           onClick={() => setIsMenuOpen((currentValue) => !currentValue)}
           type="button"
         >
@@ -124,7 +124,7 @@ export const MarketingHeader = () => {
       <div
         className={
           isMenuOpen
-            ? "border-t border-movenet-border bg-white px-6 py-4 md:hidden"
+            ? "border-t-2 border-movenet-forest bg-white px-6 py-4 md:hidden"
             : "hidden"
         }
         id="mobile-navigation"
@@ -137,10 +137,10 @@ export const MarketingHeader = () => {
             <NavLink
               className={({ isActive }) =>
                 [
-                  "rounded-xl px-4 py-3 text-sm font-semibold transition",
+                  "border-l-2 border-transparent px-4 py-3 text-sm font-semibold",
                   isActive
-                    ? "bg-movenet-mint text-movenet-forest"
-                    : "text-movenet-forest hover:bg-movenet-mint"
+                    ? "border-movenet-emerald bg-movenet-mint text-movenet-forest"
+                    : "text-movenet-forest hover:border-movenet-border hover:bg-movenet-mint"
                 ].join(" ")
               }
               key={item.to}
@@ -152,7 +152,7 @@ export const MarketingHeader = () => {
           ))}
 
           <Link
-            className="mt-2 rounded-xl px-4 py-3 text-center text-sm font-semibold text-movenet-forest transition hover:bg-movenet-mint"
+            className="mt-2 border-2 border-movenet-forest px-4 py-3 text-center text-sm font-semibold text-movenet-forest hover:bg-movenet-mint"
             onClick={closeMobileNavigation}
             to="/login"
           >
@@ -160,7 +160,7 @@ export const MarketingHeader = () => {
           </Link>
 
           <Link
-            className="rounded-xl bg-movenet-forest px-4 py-3 text-center text-sm font-semibold text-white transition hover:bg-movenet-emerald"
+            className="border-2 border-movenet-forest bg-movenet-forest px-4 py-3 text-center text-sm font-semibold text-white hover:bg-movenet-emerald"
             onClick={closeMobileNavigation}
             to="/register"
           >

@@ -12,6 +12,8 @@ import { agencyRouter } from "./modules/agencies/agency.routes.js";
 import { availabilityRouter } from "./modules/availability/availability.routes.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
 import { driverRouter } from "./modules/drivers/driver.routes.js";
+import { loadRouter } from "./modules/loads/load.routes.js";
+import { geospatialRouter } from "./modules/geospatial/geospatial.routes.js";
 import { truckRouter } from "./modules/trucks/truck.routes.js";
 import { isAppError } from "./shared/errors/app-error.js";
 
@@ -53,6 +55,8 @@ export const createApp = () => {
   app.use("/api/v1/agencies", agencyRouter);
   app.use("/api/v1/availability", availabilityRouter);
   app.use("/api/v1/drivers", driverRouter);
+  app.use("/api/v1/loads", loadRouter);
+  app.use("/api/v1/geospatial", geospatialRouter);
   app.use("/api/v1/trucks", truckRouter);
 
   app.get(

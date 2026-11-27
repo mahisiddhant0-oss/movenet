@@ -6,7 +6,9 @@ services:
     # Free-tier portfolio deployment. The API may spin down after inactivity.
     plan: free
     rootDir: backend
-    buildCommand: npm ci && npm run prisma:generate && npm run build
+    # NODE_ENV is production at runtime, but the TypeScript compiler requires
+    # devDependencies such as @types/express while Render builds the service.
+    buildCommand: npm ci --include=dev && npm run prisma:generate && npm run build
     # Render's free web tier does not run pre-deploy commands. Prisma's
     # migration command is idempotent, so execute it before starting the API.
     startCommand: npm run prisma:deploy && npm start

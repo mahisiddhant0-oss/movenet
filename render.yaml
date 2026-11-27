@@ -7,8 +7,9 @@ services:
     plan: free
     rootDir: backend
     buildCommand: npm ci && npm run prisma:generate && npm run build
-    preDeployCommand: npm run prisma:deploy
-    startCommand: npm start
+    # Render's free web tier does not run pre-deploy commands. Prisma's
+    # migration command is idempotent, so execute it before starting the API.
+    startCommand: npm run prisma:deploy && npm start
     healthCheckPath: /api/v1/health
     envVars:
       - key: NODE_ENV

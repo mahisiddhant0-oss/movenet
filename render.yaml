@@ -1,0 +1,66 @@
+services:
+  - type: web
+    runtime: node
+    name: movenet-api
+    region: singapore
+    plan: starter
+    rootDir: backend
+    buildCommand: npm ci && npm run prisma:generate && npm run build
+    preDeployCommand: npm run prisma:deploy
+    startCommand: npm start
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: FRONTEND_ORIGIN
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: JWT_ACCESS_TOKEN_SECRET
+        generateValue: true
+      - key: JWT_ACCESS_TOKEN_TTL_SECONDS
+        value: "900"
+      - key: REFRESH_TOKEN_TTL_DAYS
+        value: "7"
+      - key: AUTH_COOKIE_SECURE
+        value: "true"
+      - key: JWT_ISSUER
+        value: movenet-api
+      - key: JWT_AUDIENCE
+        value: movenet-web
+      - key: MAPS_PROVIDER
+        value: google
+      - key: GOOGLE_MAPS_API_KEY
+        sync: false
+      - key: ROUTING_CACHE_TTL_SECONDS
+        value: "900"
+      - key: MATCHING_MAX_PICKUP_DISTANCE_KM
+        value: "100"
+      - key: MATCHING_MAX_DELIVERY_DISTANCE_KM
+        value: "100"
+      - key: MATCHING_MAX_DETOUR_RATIO
+        value: "0.35"
+      - key: MATCHING_OPERATING_COST_PER_KM_PAISE
+        value: "2500"
+      - key: MATCHING_WEIGHT_ROUTE
+        value: "0.35"
+      - key: MATCHING_WEIGHT_PROFITABILITY
+        value: "0.25"
+      - key: MATCHING_WEIGHT_TIME
+        value: "0.20"
+      - key: MATCHING_WEIGHT_CAPACITY
+        value: "0.20"
+      - key: CACHE_LIST_TTL_SECONDS
+        value: "60"
+      - key: MATCH_CACHE_TTL_SECONDS
+        value: "120"
+      - key: RATE_LIMIT_AUTH_MAX
+        value: "20"
+      - key: RATE_LIMIT_AUTH_WINDOW_SECONDS
+        value: "900"
+      - key: RATE_LIMIT_API_MAX
+        value: "300"
+      - key: RATE_LIMIT_API_WINDOW_SECONDS
+        value: "60"

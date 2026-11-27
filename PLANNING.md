@@ -735,8 +735,8 @@ records exist for one truck. That case needs an explicit database-level conflict
 | 8 | Redis caching, invalidation, rate limiting, metrics, and tests | Completed | Cache and rate-limit integration tests passed; full suite: 43 tests across 12 files. |
 | 9 | Notifications, administration, verification, reports, and audit logging | Completed | Notification/admin APIs, durable records, audit logs, protected reporting, and live admin overview are implemented and tested locally. |
 | 10 | Broader tests, security review, and measured performance work | Completed locally | 48 tests across 15 files passed locally; request/error boundaries and development-only health baseline are documented. Frontend audit is clean; backend Prisma tooling-tree advisories require a deliberate pre-deployment resolution. |
-| 11 | Production configuration and deployment preparation | Planned | Not yet |
-| 12 | Portfolio materials and interview preparation from verified implementation | Planned | Not yet |
+| 11 | Production configuration and deployment preparation | Prepared — not deployed | Vercel SPA config, Render Blueprint, environment inventory, migration/release runbook, and health-check checklist are documented. No public deployment is claimed. |
+| 12 | Portfolio materials and interview preparation from verified implementation | In progress | Portfolio case study and API reference are written from verified implementation. Real screenshots and a hosted demo URL remain dependent on a genuine deployment. |
 
 A feature is only marked completed after its agreed implementation scope is done.
 Testing status changes only after actual results are provided.

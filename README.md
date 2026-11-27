@@ -55,6 +55,14 @@ MoveNet is not yet deployed or operating as a live logistics marketplace. The co
 marketplace, geospatial, matching, offer, booking, Redis, administration, and
 reliability foundations are verified locally; deployment remains a planned stage.
 
+- **Stage 11 — Deployment:** prepared, not executed.
+  - Vercel SPA configuration, Render Blueprint, production environment inventory,
+    migration sequencing, health checks, and release verification runbook are tracked.
+  - No public URL or deployment success is claimed until hosting resources are connected.
+- **Stage 12 — Portfolio and interview preparation:** in progress.
+  - Portfolio case study and API reference are tracked; future screenshots must come
+    from a real local or deployed workflow and will not be fabricated.
+
 ## What is implemented
 
 ### Frontend foundation
@@ -321,6 +329,9 @@ database. It must never use the development `movenet` database for test cleanup.
 
 - [Technical explanation and interview notes](EXPLANATION.md)
 - [Development plan and architecture roadmap](PLANNING.md)
+- [Deployment guide](docs/DEPLOYMENT.md)
+- [Portfolio case study](docs/PORTFOLIO_CASE_STUDY.md)
+- [API reference](docs/API_REFERENCE.md)
 - [Postman API collection](postman/MoveNet%20Authentication.postman_collection.json)
 
 ## Notes

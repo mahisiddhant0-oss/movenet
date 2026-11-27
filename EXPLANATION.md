@@ -428,8 +428,8 @@ this dependency-tree risk explicitly before deployment.
 | 8 — Redis optimization | Completed | Cache/version invalidation, atomic limits, metrics, and focused tests passed locally |
 | 9 — Notifications and administration | Completed | Notification/admin integration tests, protected reports, audit logs, and live admin overview passed locally |
 | 10 — Testing, security, and reliability | Completed locally | 48 tests across 15 files, safe request boundaries, backend/frontend production builds, and a documented local baseline; backend Prisma tooling advisories require pre-deployment resolution. |
-| 11 — Deployment | Planned | Not deployed |
-| 12 — Portfolio and interview preparation | In progress | Documentation and truthful project descriptions started |
+| 11 — Deployment | Prepared — not deployed | Vercel SPA config, Render Blueprint, environment inventory, migration/release runbook, and health-check checklist are documented. |
+| 12 — Portfolio and interview preparation | In progress | Portfolio case study and API reference are written from verified implementation; genuine screenshots and a hosted demo URL await deployment. |
 
 ## 16. Engineering decisions
 

@@ -1,10 +1,9 @@
 # MoveNet — Project Explanation
 
-> **Current status:** Stages 0 through 5 are complete and verified locally. Stage 4
-> delivers secure agency, fleet, driver, availability, and load workflows; Stage 5
-> adds PostGIS proximity filtering plus adapter-based geocoding and route estimates.
-> Matching, offers, bookings, rate limiting, administration, and deployment remain
-> explicitly planned.
+> **Current status:** Stages 0 through 10 are complete and verified locally. The API
+> includes core marketplace workflows, PostGIS-supported route-aware matching, offers,
+> transaction-safe bookings, Redis cache/rate-limit infrastructure, notifications,
+> administration, and reliability boundaries. Deployment remains explicitly planned.
 
 ## 1. Project introduction
 
@@ -388,6 +387,44 @@ Stage 5 adds a bounded geospatial foundation without claiming a matching engine:
 - The full backend suite passed 33 integration tests; backend typecheck and build
   also passed.
 
+### Stage 6 implementation and verification status
+
+Stage 6 delivers a deterministic, single-load matching workflow. Parameterized PostGIS
+proximity queries reduce the candidate set before capacity, cargo-body compatibility,
+ordered time-window, and detour filters run. Eligible candidates receive a configurable
+normalized score from route, profitability, time, and capacity components. Scores and
+rejection reasons are persisted as explainable match records. Development routing is
+always labelled `isMockRoute: true`; mock output is never real-world route data.
+
+`npm run test:matching-engine` passed 2 rule/scoring tests and
+`npm run test:matching` passed its integration workflow locally.
+
+### Stage 7 implementation and verification status
+
+Agencies can create or withdraw offers only for their active matches, and shippers can
+view or reject offers only for their own loads. Offer acceptance requires a shipper
+`Idempotency-Key`. A serializable PostgreSQL transaction conditionally reserves the
+load and availability, accepts one offer, rejects competing pending offers, creates a
+booking, and writes its first shipment event together. Booking transitions are
+role-scoped and events remain append-only.
+
+`npm run test:bookings` passed idempotency, concurrent-acceptance, authorization, and
+shipment-event coverage locally.
+
+### Stage 8 implementation and verification status
+
+Route/geocode and match-list reads use Redis cache-aside storage with bounded TTLs.
+Match, load, availability, offer, and booking mutations increment a versioned cache
+scope, making old keys unreachable without unsafe broad key scans. The cache health
+endpoint exposes process-local counters which reset on API restart. Authentication and
+protected API routes use atomic Redis fixed-window rate limits and deliberately fail
+open with an infrastructure log if Redis is unavailable.
+
+`npm run test:cache` passed cache hit/miss/write/invalidation plus malformed-cache
+fallback coverage, and `npm run test:rate-limit` passed limit/header coverage. After
+test-database preparation, the complete backend suite passed **43 tests across 12
+files** locally.
+
 ### Frontend deployment note
 
 Vite serves the React application correctly during local development. Before a
@@ -650,33 +687,35 @@ single-load workflow is dependable.
 
 ## 11. Redis caching
 
-Redis currently caches derived geocoding and route-estimate responses with a configured
-TTL. PostgreSQL remains authoritative. Shared rate-limit counters, cache metrics, and
-mutation invalidation policies are Stage 8 work.
+Redis caches derived geocoding, route-estimate, and match-list responses with bounded
+TTLs. PostgreSQL remains authoritative. Versioned invalidation makes stale match-list
+keys unreachable after relevant writes while old keys expire naturally.
 
 A cache-aside read checks Redis, loads from the database or provider on a miss, then
 stores the result with a configured TTL. Mutations must invalidate or refresh affected
 cache keys. The relevant keys and rules will be defined with each feature.
 
 If Redis is unavailable, safe cache reads should fall back to the authoritative source.
-Rate-limiting behavior needs an explicit failure policy, especially on authentication
-and abuse-sensitive routes. No cache performance improvement has been measured.
+Authentication and protected API routes use atomic Redis fixed-window counters. Redis
+unavailability is intentionally fail-open, with an application log entry, so cache or
+rate-limit infrastructure does not make bookings unavailable. No cache performance
+improvement has been measured.
 
 ## 12. Booking consistency
 
-Booking is a critical write and must remain correct under retries and concurrent
-requests. The planned design uses PostgreSQL transactions and database-backed state
+Booking is a critical write and uses PostgreSQL transactions and database-backed state
 transitions, not Redis locks as the source of truth.
 
-The implementation should:
+The implemented first version:
 
-- Define permitted offer and booking status transitions.
-- Make offer acceptance and availability reservation atomic.
-- Use row locking or conditional updates so competing requests cannot both claim the
-  same bookable availability.
-- Add uniqueness or exclusion constraints for conflicts represented in the schema.
-- Use durable idempotency keys for retryable booking creation.
-- Preserve shipment events for history.
+- Defines permitted offer and booking status transitions.
+- Makes offer acceptance and availability reservation atomic inside a serializable
+  transaction.
+- Uses conditional updates so competing requests cannot both claim the same single-load
+  availability record.
+- Adds uniqueness constraints for booking conflicts represented in the schema.
+- Uses durable shipper-scoped idempotency keys for retryable booking creation.
+- Preserves shipment events for history.
 
 A unique booking per availability may not prevent conflicts if overlapping availability
 records exist for one truck. That case needs an explicit database-level conflict rule.
@@ -691,11 +730,11 @@ records exist for one truck. That case needs an explicit database-level conflict
 | 3 | Registration, login, password hashing, JWT, role authorization, protected routes, and session lifecycle | Completed | Backend typecheck, 10 authentication integration tests, backend build, frontend typecheck/build, browser-flow verification, and project-owner confirmation completed |
 | 4 | PostgreSQL schema/migrations and core marketplace APIs | Completed — Batches 1–5 | Agency, truck, driver, availability, and load migrations plus protected APIs are implemented; role-scoped read-only dashboard data is connected. Full backend suite passed 33 integration tests locally. |
 | 5 | Location model, PostGIS, geocoding, route adapter, geographic queries | Completed | Generated geography columns, GIST indexes, nearby-open-load PostGIS query, mock/Google adapters, Redis route/geocode cache, and geospatial integration test are verified locally. |
-| 6 | Candidate filters, detour/time checks, scoring, explanations, and tests | Planned | Not yet |
-| 7 | Offers, bookings, transactions, idempotency, and shipment events | Planned | Not yet |
-| 8 | Redis caching, invalidation, rate limiting, metrics, and tests | Planned | Not yet |
-| 9 | Notifications, administration, verification, reports, and audit logging | Planned | Not yet |
-| 10 | Broader tests, security review, and measured performance work | Planned | Not yet |
+| 6 | Candidate filters, detour/time checks, scoring, explanations, and tests | Completed | Matching unit and integration tests passed locally. |
+| 7 | Offers, bookings, transactions, idempotency, and shipment events | Completed | Booking integration tests passed locally, including concurrency and idempotency. |
+| 8 | Redis caching, invalidation, rate limiting, metrics, and tests | Completed | Cache and rate-limit integration tests passed; full suite: 43 tests across 12 files. |
+| 9 | Notifications, administration, verification, reports, and audit logging | Completed | Notification/admin APIs, durable records, audit logs, protected reporting, and live admin overview are implemented and tested locally. |
+| 10 | Broader tests, security review, and measured performance work | Completed locally | 48 tests across 15 files passed locally; request/error boundaries and development-only health baseline are documented. Frontend audit is clean; backend Prisma tooling-tree advisories require a deliberate pre-deployment resolution. |
 | 11 | Production configuration and deployment preparation | Planned | Not yet |
 | 12 | Portfolio materials and interview preparation from verified implementation | Planned | Not yet |
 
@@ -721,6 +760,8 @@ Testing status changes only after actual results are provided.
 | Truck capacity | Integer kilograms plus database check | Payload is a discrete operational quantity; strict JSON validation and a positive-capacity `CHECK` constraint prevent invalid values. |
 | Truck removal | Status-based retirement | A vehicle will need stable references once availability and booking records exist, so the public API retires rather than hard-deletes it. |
 | Driver licence expiry | Application-level date validation plus assignment-time re-check | PostgreSQL `CHECK` constraints require immutable expressions, so a dynamic `CURRENT_DATE` expiry rule is unsuitable. |
+| Notifications | Durable PostgreSQL rows with best-effort post-commit creation | Notification failure cannot roll back a committed booking; a transactional outbox is a future delivery-guarantee upgrade. |
+| Administrator bootstrap | Operator-only promotion script | Avoids public admin signup; promotion requires deployment access and is written to audit logs. |
 
 ## 15. Problems encountered and solutions
 
@@ -736,12 +777,23 @@ Testing status changes only after actual results are provided.
 | A hard delete would erase a future truck history boundary. | Availability, offers, and bookings will need to preserve their truck reference. | Removed the public delete endpoint and retire trucks with an explicit status update. | The truck lifecycle test confirms scoped retirement. |
 | MoveNet's PostGIS container could not start on the default host port. | Another local project already owned port 5432. | Mapped only MoveNet's PostgreSQL container to host port 5433 and aligned the local example URLs. | MoveNet PostGIS became healthy on 5433; the other project container was left untouched. |
 | A licence-expiry database check was considered. | PostgreSQL check constraints require immutable expressions, so `CURRENT_DATE` cannot be used safely. | Validate expiry at the API boundary and re-check it when future driver assignments are created. | Driver tests reject expired dates and accept valid future calendar dates. |
+| Stage 9 parsed filters failed TypeScript checking. | `exactOptionalPropertyTypes` distinguishes omitted query filters from properties explicitly set to `undefined`. | Represented parsed optional filters precisely in module types. | Backend typecheck, notification, and admin integration tests passed. |
 
 ## 16. Performance benchmarks
 
-No performance measurements have been taken. Record the environment, dataset size,
-test method, actual results, and caveats when benchmarks are performed. Do not infer
-speedups or capacity from the architecture alone.
+On 27 November 2026, 30 sequential local `GET /api/v1/health` requests against the
+Node development server measured 1.45 ms median, 1.85 ms p95, and 28.25 ms maximum.
+This development-only baseline excludes database work, external providers, concurrent
+traffic, and network latency; it is not a production-performance claim. Matching
+quality, database-query, and concurrent-load benchmarks remain future work.
+
+### Dependency-security review
+
+On 27 November 2026, `npm audit --omit=dev` reported zero frontend production
+vulnerabilities. The backend audit reported three high-severity advisories through the
+Prisma tooling dependency tree (`effect <= 3.22.0`). Its automated suggestion would
+downgrade Prisma across a major version boundary, so it was not applied automatically.
+This must be reviewed and resolved or explicitly risk-accepted before deployment.
 
 ## 17. Interview explanation
 

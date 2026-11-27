@@ -5,6 +5,8 @@ import type { CreateLoadInput, ListLoadInput, UpdateLoadInput } from "./load.typ
 const dataFor = (input: CreateLoadInput | UpdateLoadInput) => ({
   ...(input.title === undefined ? {} : { title: input.title }),
   ...(input.cargoDescription === undefined ? {} : { cargoDescription: input.cargoDescription }),
+  ...(input.cargoCategory === undefined ? {} : { cargoCategory: input.cargoCategory }),
+  ...(input.quotedBudgetPaise === undefined ? {} : { quotedBudgetPaise: input.quotedBudgetPaise }),
   ...(input.requiredCapacityKg === undefined ? {} : { requiredCapacityKg: input.requiredCapacityKg }),
   ...(input.pickupLabel === undefined ? {} : { pickupLabel: input.pickupLabel }),
   ...(input.pickupCoordinates === undefined ? {} : { pickupLatitude: input.pickupCoordinates.latitude, pickupLongitude: input.pickupCoordinates.longitude }),
@@ -21,6 +23,8 @@ export const loadRepository = {
     shipperUserId,
     title: input.title,
     cargoDescription: input.cargoDescription,
+    cargoCategory: input.cargoCategory,
+    quotedBudgetPaise: input.quotedBudgetPaise ?? null,
     requiredCapacityKg: input.requiredCapacityKg,
     pickupLabel: input.pickupLabel,
     pickupLatitude: input.pickupCoordinates?.latitude ?? null,

@@ -1,10 +1,12 @@
-import type { Load, LoadStatus } from "../../generated/prisma/client.js";
+import type { CargoCategory, Load, LoadStatus } from "../../generated/prisma/client.js";
 
 export type Coordinates = { latitude: number; longitude: number };
 
 export type CreateLoadInput = {
   title: string;
   cargoDescription: string;
+  cargoCategory: CargoCategory;
+  quotedBudgetPaise?: number | undefined;
   requiredCapacityKg: number;
   pickupLabel: string;
   pickupCoordinates?: Coordinates | undefined;
@@ -19,6 +21,8 @@ export type CreateLoadInput = {
 export type UpdateLoadInput = {
   title?: string | undefined;
   cargoDescription?: string | undefined;
+  cargoCategory?: CargoCategory | undefined;
+  quotedBudgetPaise?: number | null | undefined;
   requiredCapacityKg?: number | undefined;
   pickupLabel?: string | undefined;
   pickupCoordinates?: Coordinates | undefined;
@@ -37,6 +41,8 @@ export type LoadSummary = Pick<
   | "id"
   | "title"
   | "cargoDescription"
+  | "cargoCategory"
+  | "quotedBudgetPaise"
   | "requiredCapacityKg"
   | "pickupLabel"
   | "deliveryLabel"
@@ -61,6 +67,8 @@ export const toLoadSummary = (load: Load): LoadSummary => ({
   id: load.id,
   title: load.title,
   cargoDescription: load.cargoDescription,
+  cargoCategory: load.cargoCategory,
+  quotedBudgetPaise: load.quotedBudgetPaise,
   requiredCapacityKg: load.requiredCapacityKg,
   pickupLabel: load.pickupLabel,
   pickupCoordinates:

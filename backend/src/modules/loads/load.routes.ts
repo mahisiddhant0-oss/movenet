@@ -1,9 +1,11 @@
 import { Router } from "express";
 import { requireAuthentication } from "../../middleware/authentication.js";
 import { requireRoles } from "../../middleware/authorization.js";
+import { apiRateLimiter } from "../../middleware/rate-limit.js";
 import { createMyLoad, getMyLoad, listMyLoads, updateMyLoad } from "./load.controller.js";
 export const loadRouter = Router();
 loadRouter.use(requireAuthentication, requireRoles("SHIPPER"));
+loadRouter.use(apiRateLimiter);
 loadRouter.post("/", createMyLoad);
 loadRouter.get("/", listMyLoads);
 loadRouter.get("/:loadId", getMyLoad);

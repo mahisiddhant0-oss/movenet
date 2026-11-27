@@ -17,3 +17,6 @@ process.env.REFRESH_TOKEN_TTL_DAYS = "7";
 process.env.AUTH_COOKIE_SECURE = "false";
 process.env.JWT_ISSUER = "movenet-api-test";
 process.env.JWT_AUDIENCE = "movenet-web-test";
+// API tests exercise business rules, not production request-volume thresholds.
+process.env.RATE_LIMIT_AUTH_MAX = "10000";
+process.env.RATE_LIMIT_API_MAX = "10000";

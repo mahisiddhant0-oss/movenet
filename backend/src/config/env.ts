@@ -42,7 +42,21 @@ const environmentSchema = z.object({
   JWT_AUDIENCE: z.string().trim().min(1).default("movenet-web"),
   MAPS_PROVIDER: z.enum(["mock", "google"]).default("mock"),
   GOOGLE_MAPS_API_KEY: z.string().trim().min(1).optional(),
-  ROUTING_CACHE_TTL_SECONDS: z.coerce.number().int().min(60).max(86_400).default(900)
+  ROUTING_CACHE_TTL_SECONDS: z.coerce.number().int().min(60).max(86_400).default(900),
+  MATCHING_MAX_PICKUP_DISTANCE_KM: z.coerce.number().positive().max(500).default(100),
+  MATCHING_MAX_DELIVERY_DISTANCE_KM: z.coerce.number().positive().max(500).default(100),
+  MATCHING_MAX_DETOUR_RATIO: z.coerce.number().positive().max(3).default(0.35),
+  MATCHING_OPERATING_COST_PER_KM_PAISE: z.coerce.number().int().positive().max(1_000_000).default(2_500),
+  MATCHING_WEIGHT_ROUTE: z.coerce.number().nonnegative().max(1).default(0.35),
+  MATCHING_WEIGHT_PROFITABILITY: z.coerce.number().nonnegative().max(1).default(0.25),
+  MATCHING_WEIGHT_TIME: z.coerce.number().nonnegative().max(1).default(0.2),
+  MATCHING_WEIGHT_CAPACITY: z.coerce.number().nonnegative().max(1).default(0.2),
+  CACHE_LIST_TTL_SECONDS: z.coerce.number().int().min(15).max(3_600).default(60),
+  MATCH_CACHE_TTL_SECONDS: z.coerce.number().int().min(15).max(3_600).default(120),
+  RATE_LIMIT_AUTH_MAX: z.coerce.number().int().min(3).max(100_000).default(20),
+  RATE_LIMIT_AUTH_WINDOW_SECONDS: z.coerce.number().int().min(60).max(86_400).default(900),
+  RATE_LIMIT_API_MAX: z.coerce.number().int().min(10).max(100_000).default(300),
+  RATE_LIMIT_API_WINDOW_SECONDS: z.coerce.number().int().min(10).max(3_600).default(60)
 });
 
 const parsedEnvironment = environmentSchema.safeParse(process.env);
@@ -70,7 +84,18 @@ if (configuredEnvironment.MAPS_PROVIDER === "google" && !configuredEnvironment.G
   throw new Error("GOOGLE_MAPS_API_KEY is required when MAPS_PROVIDER is google.");
 }
 
+const matchingWeightTotal =
+  configuredEnvironment.MATCHING_WEIGHT_ROUTE +
+  configuredEnvironment.MATCHING_WEIGHT_PROFITABILITY +
+  configuredEnvironment.MATCHING_WEIGHT_TIME +
+  configuredEnvironment.MATCHING_WEIGHT_CAPACITY;
+
+if (matchingWeightTotal <= 0) {
+  throw new Error("At least one matching score weight must be greater than zero.");
+}
+
 export const env = {
   ...configuredEnvironment,
-  AUTH_COOKIE_SECURE: authCookieSecure
+  AUTH_COOKIE_SECURE: authCookieSecure,
+  MATCHING_WEIGHT_TOTAL: matchingWeightTotal
 };

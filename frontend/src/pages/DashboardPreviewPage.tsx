@@ -19,7 +19,9 @@ import { DashboardSkeleton } from "../components/ui/LoadingSkeleton";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import {
   getAgencyOverview,
+  getAdminOverview,
   getMyLoads,
+  type AdminOverview,
   type AvailabilitySummary,
   type LoadSummary
 } from "../features/marketplace/marketplaceApi";
@@ -42,6 +44,8 @@ type AgencyWorkspaceState = {
   drivers: number;
   trucks: number;
 };
+
+type AdminWorkspaceState = AdminOverview;
 
 const navigationItems: DashboardNavigationItem[] = [
   { icon: ClipboardList, label: "Shipper workspace", to: "/dashboard/shipper" },
@@ -144,18 +148,21 @@ type DashboardPreviewPageProps = { role: DashboardRole };
 export const DashboardPreviewPage = ({ role }: DashboardPreviewPageProps) => {
   const { accessToken } = useAuth();
   const [agencyWorkspace, setAgencyWorkspace] = useState<AgencyWorkspaceState | null>(null);
+  const [adminWorkspace, setAdminWorkspace] = useState<AdminWorkspaceState | null>(null);
   const [loadWorkspace, setLoadWorkspace] = useState<LoadWorkspaceState | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(role !== "admin");
+  const [isLoading, setIsLoading] = useState(true);
 
   const loadWorkspaceData = useCallback(async (): Promise<void> => {
-    if (!accessToken || role === "admin") return;
+    if (!accessToken) return;
 
     setIsLoading(true);
     setErrorMessage(null);
 
     try {
-      if (role === "shipper") {
+      if (role === "admin") {
+        setAdminWorkspace(await getAdminOverview(accessToken));
+      } else if (role === "shipper") {
         const result = await getMyLoads(accessToken);
         setLoadWorkspace({ loads: result.loads, total: result.pagination.total });
       } else {
@@ -191,12 +198,37 @@ export const DashboardPreviewPage = ({ role }: DashboardPreviewPageProps) => {
         : "Platform administration workspace";
 
   const content = (() => {
-    if (role === "admin") {
+    if (role === "admin" && adminWorkspace) {
       return (
-        <EmptyState
-          description="Administration is deliberately unavailable until Stage 9 introduces authorized oversight and audit records."
-          title="Administration is not connected yet"
-        />
+        <>
+          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+            <MetricCard description="Registered platform accounts." icon={UsersRound} label="Users" value={adminWorkspace.users} />
+            <MetricCard description="Agency profiles awaiting review." icon={Building2} label="Pending verification" value={adminWorkspace.pendingAgencies} />
+            <MetricCard description="Open loads eligible for marketplace activity." icon={ClipboardList} label="Open loads" value={adminWorkspace.openLoads} />
+            <MetricCard description="Confirmed and completed booking records." icon={Route} label="Bookings" value={adminWorkspace.bookings} />
+          </div>
+          <section className="mt-8 border border-movenet-border bg-white p-6 shadow-sm" aria-labelledby="oversight-heading">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h3 className="text-xl font-bold tracking-tight text-movenet-text" id="oversight-heading">Platform oversight</h3>
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-movenet-muted">
+                  Live platform totals are connected. Agency verification, account-status changes, audit logs, and detailed records are available through the protected administration API.
+                </p>
+              </div>
+              <StatusBadge variant="success">Live API data</StatusBadge>
+            </div>
+            <dl className="mt-6 grid gap-4 border-t border-movenet-border pt-5 sm:grid-cols-2">
+              <div>
+                <dt className="text-sm text-movenet-muted">Agency profiles</dt>
+                <dd className="mt-1 text-2xl font-bold text-movenet-forest">{adminWorkspace.agencies}</dd>
+              </div>
+              <div>
+                <dt className="text-sm text-movenet-muted">Active trucks</dt>
+                <dd className="mt-1 text-2xl font-bold text-movenet-forest">{adminWorkspace.activeTrucks}</dd>
+              </div>
+            </dl>
+          </section>
+        </>
       );
     }
 
@@ -331,11 +363,11 @@ export const DashboardPreviewPage = ({ role }: DashboardPreviewPageProps) => {
             </h2>
             <p className="mt-4 max-w-2xl text-base leading-7 text-movenet-muted">
               {role === "admin"
-                ? "Administrative features are staged after the core marketplace workflow."
+                ? "This protected overview surfaces live platform totals while administrative actions remain available through the authorized API."
                 : "This workspace uses authenticated marketplace APIs and shows only resources your account can access."}
             </p>
           </div>
-          {role !== "admin" ? <StatusBadge variant="success">Marketplace connected</StatusBadge> : null}
+          <StatusBadge variant="success">Marketplace connected</StatusBadge>
         </div>
         <div className="mt-8">{content}</div>
       </section>

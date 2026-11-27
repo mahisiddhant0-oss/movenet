@@ -1,10 +1,12 @@
 # MoveNet — Living Technical Explanation
 
-> **Implementation status:** Stages 1 through 5 are complete and verified locally.
-> Stage 4 delivers agency, fleet, driver, availability, and shipper-load workflows;
-> Stage 5 adds PostGIS proximity filtering plus adapter-based geocoding and routing.
-> This document separates verified implementation from future design so the project is
-> described truthfully in interviews, portfolios, and LinkedIn posts.
+> **Implementation status:** Stages 1 through 10 are complete locally and verified
+> through builds and tests, with a documented backend dependency-audit follow-up before
+> deployment.
+> The project now includes core marketplace workflows, PostGIS-supported matching,
+> offers, transaction-safe bookings, Redis cache/rate-limit infrastructure, user
+> notifications, and administration. This document separates verified implementation
+> from future design so it is described truthfully in interviews and portfolios.
 
 For the detailed delivery order and architecture roadmap, see
 [PLANNING.md](PLANNING.md).
@@ -58,10 +60,10 @@ The intended workflow is:
 | Backend | Node.js, Express, TypeScript | Health, authentication, agency, truck, driver, availability, load, and geospatial API modules |
 | Validation | Zod | Request validation for all implemented APIs |
 | Database | PostgreSQL + PostGIS | Migrated identity and core marketplace schema with PostGIS generated geography columns and indexes |
-| Cache | Redis | Cache-aside storage for derived geocoding and route estimates; rate limiting remains Stage 8 |
+| Cache | Redis | Cache-aside storage for derived geocoding, routing, and match lists; rate-limit state, never booking authority |
 | Data access | Prisma + parameterized SQL | Prisma 7 for relational resources; parameterized SQL for PostGIS proximity filtering |
 | Routing data | Google Maps adapter plus mock adapter | Implemented; mock responses are explicitly labeled |
-| Testing | Vitest and Supertest | 33 local integration tests against a separate PostGIS test database |
+| Testing | Vitest and Supertest | 48 local unit/integration tests against a separate PostGIS test database |
 | Infrastructure | Docker Compose | Implemented for local PostgreSQL/PostGIS and Redis |
 
 ### Why this stack
@@ -353,31 +355,65 @@ candidates, while PostGIS indexes reduce the initial search space.
 
 ## 11. Redis caching
 
-Redis is verified as a local dependency but is not yet used for application caching
-or rate limiting.
-
-The planned pattern is cache-aside:
+Redis caches derived geocoding, route-estimate, and match-list responses with bounded
+TTLs. The applied pattern is cache-aside:
 
 1. Check Redis for an eligible, short-lived value.
 2. On a miss, load from PostgreSQL or a routing provider.
 3. Store the derived response with a bounded TTL.
 4. Invalidate or refresh relevant keys when underlying data changes.
 
-PostgreSQL remains the source of truth. If Redis is unavailable, safe cache reads
-should fall back to the authoritative source. Redis must never decide whether a
-booking exists.
+Relevant mutations increment a versioned cache scope, making stale match-list keys
+unreachable without unsafe broad deletes; old keys expire naturally. The cache health
+endpoint exposes process-local hit, miss, write, invalidation, and error counters.
+
+Authentication and protected API routes use atomic Redis fixed-window counters. The
+limiter deliberately fails open and logs an infrastructure error when Redis is down so
+it does not turn a healthy marketplace API into an outage. PostgreSQL remains the
+source of truth; Redis never decides whether a booking exists.
 
 ## 12. Booking consistency
 
-Booking has not been implemented. Its future design must protect against duplicate
-or conflicting bookings under retries and concurrent requests.
+Booking acceptance uses a serializable PostgreSQL transaction, conditional state
+transitions, database constraints, and a durable shipper-scoped idempotency key.
+Accepting an offer reserves the load and availability, rejects competing pending
+offers, creates the booking, and records a `BOOKING_CONFIRMED` event together.
+Shipment events preserve history instead of overwriting it.
 
-The planned approach uses PostgreSQL transactions, conditional state transitions,
-database constraints, and durable idempotency keys. Accepting an offer and reserving
-availability must succeed or fail together. Shipment events should preserve history
-instead of overwriting it.
+## 13. Notifications and administration
 
-## 13. Development stages
+Notifications are durable PostgreSQL records scoped to a single user. The API lets a
+user list their records, filter unread records, mark one as read, or mark all as read.
+Offer creation and booking state changes attempt to create relevant notifications after
+their authoritative write completes. Notification failure is logged but cannot roll a
+completed booking back after commit; a transactional outbox is a realistic later upgrade.
+
+Administrators have a separate protected module for user lists, agency verification,
+fleet/load/booking oversight, platform counts, and audit-log retrieval. Public signup
+cannot create an administrator. An operator runs `npm run admin:promote -- email` only
+after the target user exists; the promotion itself is audited. Account moderation and
+verification status changes also create audit-log records and notify the affected owner.
+
+## 14. Testing, security, and reliability
+
+The backend applies strict Zod validation, role/resource checks, parameterized PostGIS
+queries, safe 1 MB JSON parsing, and client-safe malformed-body responses. A request ID
+is returned on every response and structured logs record only method, path, status, and
+duration—never bodies, cookies, tokens, or query values.
+
+The locally verified suite contains 48 tests across 15 files, including database-backed
+integration tests for authentication, ownership, geospatial filtering, matching,
+booking concurrency/idempotency, cache/rate limiting, notifications, admin access, and
+error boundaries. It is not a substitute for load testing, penetration testing, or a
+third-party security assessment.
+
+On 27 November 2026, `npm audit --omit=dev` reported no frontend production
+vulnerabilities. The backend audit reported three high-severity advisories through
+Prisma's tooling dependency tree (`effect <= 3.22.0`); its suggested command would make
+a breaking Prisma downgrade. That command was intentionally not run. Resolve or accept
+this dependency-tree risk explicitly before deployment.
+
+## 15. Development stages
 
 | Stage | Status | Evidence |
 |---|---|---|
@@ -387,15 +423,15 @@ instead of overwriting it.
 | 3 — Authentication and authorization | Completed | Migrations, auth endpoints, role middleware, protected routes, 10 integration tests, builds, browser-flow checks, and project-owner confirmation completed |
 | 4 — Database and core marketplace | Completed — Batches 1–5 | Agency, truck, driver, availability, and load migrations plus protected APIs are implemented. Shipper and agency dashboards read role-scoped API data. The backend suite has 33 passing integration tests locally. |
 | 5 — Geospatial foundation | Completed | PostGIS generated geography columns and GIST indexes, nearby-open-load query, mock/Google adapters, route/geocode cache, and geospatial integration test are verified locally. |
-| 6 — Matching engine | Planned | Rule design only |
-| 7 — Offers and bookings | Planned | Design only |
-| 8 — Redis optimization | Planned | Redis connectivity only |
-| 9 — Notifications and administration | Planned | Not started |
-| 10 — Testing, security, and reliability | Planned | Initial checks only |
+| 6 — Matching engine | Completed | Deterministic filters, scoring, explanation records, and matching tests passed locally |
+| 7 — Offers and bookings | Completed | Serializable booking workflow, idempotency, events, and booking tests passed locally |
+| 8 — Redis optimization | Completed | Cache/version invalidation, atomic limits, metrics, and focused tests passed locally |
+| 9 — Notifications and administration | Completed | Notification/admin integration tests, protected reports, audit logs, and live admin overview passed locally |
+| 10 — Testing, security, and reliability | Completed locally | 48 tests across 15 files, safe request boundaries, backend/frontend production builds, and a documented local baseline; backend Prisma tooling advisories require pre-deployment resolution. |
 | 11 — Deployment | Planned | Not deployed |
 | 12 — Portfolio and interview preparation | In progress | Documentation and truthful project descriptions started |
 
-## 14. Engineering decisions
+## 16. Engineering decisions
 
 | Decision | Choice | Reason and trade-off |
 |---|---|---|
@@ -416,8 +452,13 @@ instead of overwriting it.
 | Driver licence expiry | Application validation plus assignment-time re-check | PostgreSQL check constraints require immutable expressions, so a dynamic `CURRENT_DATE` rule is unsuitable. |
 | Location storage | Optional decimal coordinates plus generated geography points | Keeps API-friendly latitude/longitude while letting PostGIS maintain indexed geography representations for proximity queries. |
 | Maps integration | Adapter with explicit mock provider | Isolates Google Maps calls and costs; deterministic local data is visibly marked mock instead of being mistaken for a real route. |
+| Match cache invalidation | Versioned scope keys | Avoids Redis `SCAN` and broad deletes; stale values remain only until TTL expiry. |
+| Rate-limit outage policy | Fail open with logging | Preserves marketplace access if Redis fails, accepting temporarily reduced abuse protection. |
+| Booking concurrency | Serializable transaction plus conditional updates | Prevents double acceptance for the v1 single-load availability workflow. |
+| Notifications | Durable PostgreSQL records with best-effort post-commit delivery | Keeps a notification outage from rolling back a booking; an outbox would provide stronger delivery guarantees later. |
+| Initial administrator | Operator-only promotion script | Avoids a public admin registration route; requires controlled deployment access and an audit trail. |
 
-## 15. Problems encountered and solutions
+## 17. Problems encountered and solutions
 
 | Problem | Cause | Resolution | Verification |
 |---|---|---|---|
@@ -435,23 +476,27 @@ instead of overwriting it.
 | A dynamic database check for driver licence expiry was considered. | PostgreSQL check expressions must be immutable, so they cannot safely depend on `CURRENT_DATE`. | Validate expiry at the API boundary and re-check it on future driver assignments. | Driver tests reject expired dates and accept real future dates. |
 | The full test suite failed after loads were added. | Earlier test cleanup deleted users without first deleting the new load children protected by foreign keys. | Centralized test cleanup in dependency order rather than weakening the production relationship. | The full suite now passes 33 integration tests. |
 | A routing cache failure could have retried a provider call. | A broad catch covered both Redis operations and the provider operation. | Separated cache reads/writes from the provider call so Redis failures fall back once while provider errors remain visible. | Geospatial integration test and backend build pass. |
+| Stage 8 test setup rejected the configured test auth threshold. | Environment validation capped `RATE_LIMIT_AUTH_MAX` below the suite's intentional high value. | Expanded the validated range without changing production defaults. | Cache and rate-limit tests now load the environment and pass. |
+| Full integration verification could not reach its test database. | Docker Desktop was stopped, so local PostgreSQL/PostGIS was unavailable. | Restarted the existing local containers without resetting data. | The full suite passed 43 tests across 12 files. |
+| Stage 9 filter parsing failed strict TypeScript checks. | Optional query parameters were inferred as explicitly `undefined` under `exactOptionalPropertyTypes`. | Updated internal filter types to represent optional parsed values precisely. | Backend typecheck and notification/admin tests passed. |
 
-## 16. Performance benchmarks
+## 18. Performance benchmarks
 
-No latency, throughput, matching-quality, or scalability benchmark has been measured.
-Future entries must record the environment, data size, scenario, method, result, and
-caveat. Architectural choices must never be presented as measured performance gains.
+Development-only baseline recorded on 27 November 2026: 30 sequential local
+`GET /api/v1/health` requests against the Node development server had a median of
+**1.45 ms**, p95 of **1.85 ms**, and a 28.25 ms maximum. This excludes network latency,
+database work, external providers, and concurrent load; it is not a production or
+scalability claim. Matching quality and throughput benchmarks remain future work.
 
-## 17. Interview explanation
+## 19. Interview explanation
 
 ### 30-second pitch
 
 > MoveNet is a logistics marketplace in development that aims to reduce empty truck
-> return journeys. I have implemented secure shipper and agency accounts plus a
-> database-backed agency, fleet, driver, availability, and load APIs on a React and
-> Express foundation, backed by PostgreSQL/PostGIS and Redis local services. PostGIS
-> nearby filtering and clearly marked mock/Google routing adapters are in place. The
-> next product step is explainable route-aware matching.
+> return journeys. I implemented secure accounts, marketplace APIs, PostGIS-supported
+> explainable matching, offers, and transaction-safe bookings on a React and Express
+> foundation backed by PostgreSQL/PostGIS and Redis. Redis speeds derived reads and
+> protects routes, but PostgreSQL remains authoritative for booking outcomes.
 
 ### 60-second pitch
 
@@ -495,7 +540,7 @@ caveat. Architectural choices must never be presented as measured performance ga
 7. Describe growth through indexes, pagination, routing-call control, and measured
    scaling rather than premature microservices.
 
-## 18. Interview questions
+## 20. Interview questions
 
 1. **Why PostgreSQL instead of MongoDB?** Marketplace relationships, constraints,
    and transactions are central to future booking workflows.
@@ -559,7 +604,7 @@ caveat. Architectural choices must never be presented as measured performance ga
 30. **How would MoveNet scale further?** Measure bottlenecks first, then tune queries,
     pools, caches, API instances, and background work before splitting services.
 
-## 19. Resume and LinkedIn
+## 21. Resume and LinkedIn
 
 ### Truthful resume bullets today
 
@@ -596,7 +641,7 @@ caveat. Architectural choices must never be presented as measured performance ga
 Never claim user adoption, cost savings, freight volume, optimized routes, or measured
 performance until those outcomes exist and can be supported with evidence.
 
-## 20. Future improvements
+## 22. Future improvements
 
 - Truck availability and load schemas with secure ownership APIs.
 - PostGIS proximity filters and a Google Maps routing adapter.

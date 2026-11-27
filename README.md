@@ -30,10 +30,30 @@ journeys.
     geography columns and GIST indexes support nearby-open-load filtering.
   - Backend geocoding and routing adapters support a clearly marked deterministic
     mock provider for development and an opt-in Google Maps provider for deployment.
+- **Stage 6 — Matching engine:** complete and verified locally.
+  - A deterministic, explainable single-load matching workflow applies PostGIS
+    pre-filtering, capacity/cargo/time-window rules, route-detour estimates, and
+    configurable normalized scoring.
+- **Stage 7 — Offers and bookings:** complete and verified locally.
+  - Agency offers, shipper acceptance, idempotent serializable booking transactions,
+    state transitions, and immutable shipment events are implemented.
+- **Stage 8 — Redis optimization:** complete and verified locally.
+  - Versioned cache invalidation, process-local cache metrics, Redis-backed atomic
+    rate limiting, and cache-failure fallbacks are implemented and tested.
+- **Stage 9 — Notifications and administration:** complete and verified locally.
+  - Persisted user notifications, audit logs, agency verification, account moderation,
+    protected platform reporting, and a live admin overview are implemented.
+- **Stage 10 — Testing, security, and reliability:** complete and verified locally.
+  - Request IDs, safe JSON/body-limit errors, authorization and reliability coverage,
+    isolated PostGIS integration tests, and a documented development baseline are in place.
+  - The frontend production-dependency audit is clean. The backend audit reports three
+    high-severity Prisma tooling-tree advisories whose only suggested fix is a breaking
+    Prisma downgrade; this is documented for a deliberate dependency-resolution pass
+    before deployment rather than applied automatically.
 
-MoveNet is not yet a live logistics marketplace. Core marketplace and geospatial
-foundations are implemented locally; matching, offers, bookings, Redis optimization,
-administration, and production deployment remain planned stages.
+MoveNet is not yet deployed or operating as a live logistics marketplace. The core
+marketplace, geospatial, matching, offer, booking, Redis, administration, and
+reliability foundations are verified locally; deployment remains a planned stage.
 
 ## What is implemented
 
@@ -99,16 +119,30 @@ administration, and production deployment remain planned stages.
 - Shipper-owned load posting, listing, retrieval, and updates, with validated cargo
   details, payload capacity, pickup/delivery windows, optional coordinates, and
   status-based cancellation.
-- Role-scoped dashboard data reads for shipper loads and agency profile/fleet/driver/
-  availability summaries. Admin dashboard data is intentionally not implemented.
+- Role-scoped dashboard data reads for shipper loads, agency profile/fleet/driver/
+  availability summaries, and protected live admin overview totals.
 - PostGIS geography generated columns and GIST indexes for load pickup/delivery and
   truck-availability origin/destination points.
 - Authenticated geocoding, route-estimate, and agency-only nearby-open-load endpoints.
   The default deterministic mock provider returns `isMock: true`; it never represents
   mock distances or coordinates as real-world values.
-- Redis-backed, cache-aside storage for derived geocoding and route responses. Redis
-  cache failure falls back to the selected routing provider; it is not a booking source
-  of truth. Cache metrics and rate limiting remain Stage 8 work.
+- Explainable match records that pair one published truck availability with compatible
+  open loads. Mandatory capacity, cargo, time, and detour checks run before a
+  configurable normalized score is calculated; mock routes remain visibly marked.
+- Agency offers with validated price/expiry and role-scoped sent/received views.
+- PostgreSQL-backed booking acceptance using an idempotency key, serializable
+  transaction, conditional updates, and database constraints. Booking events preserve
+  lifecycle history; Redis is never the booking source of truth.
+- Redis cache-aside storage for route/geocode and match-list reads, versioned
+  invalidation after relevant writes, and a cache-metrics health endpoint.
+- Redis-backed atomic fixed-window limits for authentication and protected API routes;
+  cache/rate-limit infrastructure deliberately fails open if Redis is unavailable.
+- Persistent in-app notifications for offer and booking events, with user-scoped read
+  state and no notification content exposed across accounts.
+- Admin-only oversight APIs for users, agencies, trucks, loads, bookings, reports, and
+  audit logs. Agency verification and account-status changes write durable audit entries.
+- Safe request IDs, structured request metadata without secrets, and client-safe errors
+  for malformed JSON and payloads over the 1 MB API limit.
 - Strict TypeScript checks for frontend and backend.
 
 ## Technology stack
@@ -121,7 +155,7 @@ administration, and production deployment remain planned stages.
 | Cache | Redis |
 | Local infrastructure | Docker Compose |
 | Data access | Prisma for identity and future relational data; parameterized PostgreSQL queries for advanced PostGIS work |
-| Testing | Vitest and Supertest for authentication, agency-profile, truck, and driver integration tests; broader test coverage is planned |
+| Testing | Vitest and Supertest: 48 locally passing unit and integration tests across auth, marketplace, maps, matching, booking, cache, admin, notifications, and reliability boundaries |
 
 ## Local setup
 
@@ -187,11 +221,17 @@ The frontend runs at `http://localhost:5173`.
 | `http://localhost:5173/dashboard/admin` | Protected administrator dashboard shell |
 | `http://localhost:4000/api/v1/health` | API health response |
 | `http://localhost:4000/api/v1/health/dependencies` | PostgreSQL/PostGIS and Redis health response |
+| `http://localhost:4000/api/v1/health/cache` | Process-local cache hit/miss/error metrics |
+| `GET http://localhost:4000/api/v1/notifications` | Current user's persisted notifications |
+| `GET http://localhost:4000/api/v1/admin/overview` | Admin-only platform overview |
 | `POST http://localhost:4000/api/v1/loads` | Authenticated shipper load creation |
 | `GET http://localhost:4000/api/v1/loads` | Authenticated shipper-owned load list |
 | `POST http://localhost:4000/api/v1/geospatial/geocode` | Authenticated geocode through the selected provider |
 | `POST http://localhost:4000/api/v1/geospatial/route-estimate` | Authenticated route estimate through the selected provider |
 | `GET http://localhost:4000/api/v1/geospatial/loads-nearby` | Agency-only PostGIS nearby-open-load lookup |
+| `POST http://localhost:4000/api/v1/matching/availability/:availabilityId/refresh` | Agency-only refresh of deterministic match records |
+| `POST http://localhost:4000/api/v1/offers` | Agency creates an offer for an active match |
+| `POST http://localhost:4000/api/v1/bookings/offers/:offerId/accept` | Shipper accepts an offer with an `Idempotency-Key` header |
 
 ## Verify the local environment
 
@@ -212,6 +252,14 @@ npm run test:drivers
 npm run test:availability
 npm run test:loads
 npm run test:geospatial
+npm run test:matching-engine
+npm run test:matching
+npm run test:bookings
+npm run test:cache
+npm run test:rate-limit
+npm run test:notifications
+npm run test:admin
+npm run test:reliability
 npm test
 npm run build
 ```
@@ -256,14 +304,18 @@ database. It must never use the development `movenet` database for test cleanup.
 - Access tokens are short-lived and kept only in React memory. A separate opaque,
   rotating refresh token is sent in an HttpOnly, `SameSite=Lax` cookie and stored only
   as a hash in PostgreSQL.
-- Agency-profile, truck, driver, availability, and load ownership are enforced now.
-  Availability and loads accept optional coordinates, and Stage 5 adds PostGIS nearby
-  filtering plus adapter-based routing. Offers and bookings do not yet exist, so their
-  resource-level authorization remains future work.
-- PostgreSQL is planned as the source of truth for future bookings; Redis will not be
-  used as booking authority.
-- Route matching, Google Maps integration, and PostGIS proximity logic are not
-  implemented yet.
+- Agency-profile, truck, driver, availability, load, match, offer, booking, notification,
+  and administration access
+  is role- and resource-scoped in the API. Dashboard creation and booking controls are
+  still API-first rather than complete frontend workflows.
+- PostgreSQL is the booking source of truth. A booking acceptance transaction uses an
+  idempotency key, conditional state changes, and durable shipment events; Redis has no
+  authority over booking outcomes.
+- Default map output is deterministic mock data and explicitly identified as such. A
+  Google Maps key is required before any real provider responses can be used.
+- Public registration cannot create administrators. Bootstrap an administrator only via
+  the controlled operator command `npm run admin:promote -- user@example.com`, then
+  sign in again. The promotion is written to the audit log.
 
 ## Documentation
 

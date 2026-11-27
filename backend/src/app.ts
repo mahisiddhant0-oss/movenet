@@ -8,14 +8,21 @@ import cors from "cors";
 import { env } from "./config/env.js";
 import { checkPostgresConnection } from "./integrations/postgres/client.js";
 import { checkRedisConnection } from "./integrations/redis/client.js";
+import { getCacheMetrics } from "./integrations/redis/cache.js";
 import { agencyRouter } from "./modules/agencies/agency.routes.js";
 import { availabilityRouter } from "./modules/availability/availability.routes.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
 import { driverRouter } from "./modules/drivers/driver.routes.js";
 import { loadRouter } from "./modules/loads/load.routes.js";
 import { geospatialRouter } from "./modules/geospatial/geospatial.routes.js";
+import { matchingRouter } from "./modules/matching/matching.routes.js";
+import { offerRouter } from "./modules/offers/offer.routes.js";
+import { bookingRouter } from "./modules/bookings/booking.routes.js";
+import { adminRouter } from "./modules/admin/admin.routes.js";
+import { notificationRouter } from "./modules/notifications/notification.routes.js";
 import { truckRouter } from "./modules/trucks/truck.routes.js";
 import { isAppError } from "./shared/errors/app-error.js";
+import { requestLogger } from "./middleware/request-logger.js";
 
 export const createApp = () => {
   const app = express();
@@ -31,9 +38,10 @@ export const createApp = () => {
       },
       credentials: true,
       methods: ["GET", "POST", "PATCH"],
-      allowedHeaders: ["Authorization", "Content-Type"]
+      allowedHeaders: ["Authorization", "Content-Type", "Idempotency-Key"]
     })
   );
+  app.use(requestLogger);
   app.use(express.json({ limit: "1mb" }));
 
   app.get(
@@ -56,6 +64,11 @@ export const createApp = () => {
   app.use("/api/v1/availability", availabilityRouter);
   app.use("/api/v1/drivers", driverRouter);
   app.use("/api/v1/loads", loadRouter);
+  app.use("/api/v1/matching", matchingRouter);
+  app.use("/api/v1/offers", offerRouter);
+  app.use("/api/v1/bookings", bookingRouter);
+  app.use("/api/v1/notifications", notificationRouter);
+  app.use("/api/v1/admin", adminRouter);
   app.use("/api/v1/geospatial", geospatialRouter);
   app.use("/api/v1/trucks", truckRouter);
 
@@ -103,6 +116,19 @@ export const createApp = () => {
     }
   );
 
+  app.get(
+    "/api/v1/health/cache",
+    (_request: Request, response: Response): void => {
+      response.status(200).json({
+        success: true,
+        data: {
+          metrics: getCacheMetrics(),
+          note: "Process-local cache metrics reset when the API process restarts."
+        }
+      });
+    }
+  );
+
   app.use((request: Request, response: Response): void => {
     response.status(404).json({
       success: false,
@@ -127,6 +153,22 @@ export const createApp = () => {
           message: error.message,
           ...(error.details ? { details: error.details } : {})
         }
+      });
+      return;
+    }
+
+    if (typeof error === "object" && error !== null && "type" in error && error.type === "entity.too.large") {
+      response.status(413).json({
+        success: false,
+        error: { code: "PAYLOAD_TOO_LARGE", message: "Request payload exceeds the 1 MB limit." }
+      });
+      return;
+    }
+
+    if (error instanceof SyntaxError && "body" in error) {
+      response.status(400).json({
+        success: false,
+        error: { code: "MALFORMED_JSON", message: "Request body must contain valid JSON." }
       });
       return;
     }

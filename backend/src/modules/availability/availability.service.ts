@@ -3,6 +3,7 @@ import { driverRepository } from "../drivers/driver.repository.js";
 import { truckRepository } from "../trucks/truck.repository.js";
 import { isPrismaDatabaseConstraintViolation } from "../../shared/database/prisma-errors.js";
 import { AppError } from "../../shared/errors/app-error.js";
+import { invalidateCacheScope } from "../../integrations/redis/cache.js";
 import { availabilityRepository } from "./availability.repository.js";
 import {
   toAvailabilitySummary,
@@ -61,7 +62,9 @@ export const createAvailability = async (
   const agencyId = await getAgencyId(ownerUserId);
   await ensureActiveResources(agencyId, input.truckId, input.driverId);
   try {
-    return toAvailabilitySummary(await availabilityRepository.create(agencyId, input));
+    const availability = await availabilityRepository.create(agencyId, input);
+    await invalidateCacheScope("matches");
+    return toAvailabilitySummary(availability);
   } catch (error) {
     return mapConflict(error);
   }
@@ -98,7 +101,9 @@ export const updateAvailability = async (
   const agencyId = await getAgencyId(ownerUserId);
   const existing = await availabilityRepository.findByIdAndAgencyId(availabilityId, agencyId);
   if (!existing) throw notFound();
-  if (existing.status === "CANCELLED") throw conflict("Cancelled availability cannot be changed.");
+  if (existing.status !== "PUBLISHED") {
+    throw conflict("Only published availability can be changed or cancelled.");
+  }
 
   const availableFrom = input.availableFrom ?? existing.availableFrom;
   const availableUntil = input.availableUntil ?? existing.availableUntil;
@@ -117,7 +122,9 @@ export const updateAvailability = async (
     );
   }
   try {
-    return toAvailabilitySummary(await availabilityRepository.update(existing, input));
+    const updated = await availabilityRepository.update(existing, input);
+    await invalidateCacheScope("matches");
+    return toAvailabilitySummary(updated);
   } catch (error) {
     return mapConflict(error);
   }

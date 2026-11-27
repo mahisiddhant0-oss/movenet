@@ -47,6 +47,7 @@ enum DriverStatus {
 
 enum TruckAvailabilityStatus {
   PUBLISHED
+  BOOKED
   CANCELLED
 }
 
@@ -54,6 +55,52 @@ enum LoadStatus {
   OPEN
   CANCELLED
   BOOKED
+}
+
+enum CargoCategory {
+  GENERAL
+  PERISHABLE
+  LIQUID
+  HAZARDOUS
+  OVERSIZED
+}
+
+enum MatchStatus {
+  ACTIVE
+  STALE
+  OFFERED
+  BOOKED
+}
+
+enum OfferStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+  EXPIRED
+}
+
+enum BookingStatus {
+  CONFIRMED
+  IN_TRANSIT
+  DELIVERED
+  CANCELLED
+}
+
+enum ShipmentEventType {
+  BOOKING_CONFIRMED
+  IN_TRANSIT
+  DELIVERED
+  CANCELLED
+}
+
+enum NotificationType {
+  OFFER_RECEIVED
+  OFFER_STATUS_CHANGED
+  BOOKING_CONFIRMED
+  BOOKING_STATUS_CHANGED
+  AGENCY_VERIFICATION_UPDATED
+  ACCOUNT_STATUS_UPDATED
 }
 
 model User {
@@ -69,6 +116,10 @@ model User {
   refreshSessions RefreshSession[]
   agency          Agency?
   loads           Load[]
+  bookings        Booking[]
+  shipmentEvents  ShipmentEvent[]
+  notifications   Notification[]
+  auditLogs       AuditLog[]
 
   @@index([role])
   @@index([status])
@@ -89,6 +140,8 @@ model Agency {
   trucks         Truck[]
   drivers        Driver[]
   availabilities TruckAvailability[]
+  offers         Offer[]
+  bookings       Booking[]
 
   @@index([verificationStatus])
   @@map("agencies")
@@ -111,10 +164,14 @@ model Load {
   deliveryWindowStart   DateTime   @map("delivery_window_start") @db.Timestamptz(3)
   deliveryWindowEnd     DateTime   @map("delivery_window_end") @db.Timestamptz(3)
   status                LoadStatus @default(OPEN)
+  cargoCategory         CargoCategory @default(GENERAL) @map("cargo_category")
+  quotedBudgetPaise     Int?       @map("quoted_budget_paise")
   createdAt             DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   shipper User @relation(fields: [shipperUserId], references: [id], onDelete: Restrict)
+  matches  Match[]
+  bookings Booking[]
 
   @@index([shipperUserId, status, createdAt])
   @@index([status, pickupWindowStart])
@@ -178,10 +235,136 @@ model TruckAvailability {
   agency Agency  @relation(fields: [agencyId], references: [id], onDelete: Restrict)
   truck  Truck   @relation(fields: [truckId], references: [id], onDelete: Restrict)
   driver Driver? @relation(fields: [driverId], references: [id], onDelete: Restrict)
+  matches Match[]
+  bookings Booking[]
 
   @@index([agencyId, status, availableFrom])
   @@index([truckId, availableFrom])
   @@map("truck_availabilities")
+}
+
+model Match {
+  id                          String      @id @default(uuid()) @db.Uuid
+  loadId                      String      @map("load_id") @db.Uuid
+  availabilityId              String      @map("availability_id") @db.Uuid
+  status                      MatchStatus @default(ACTIVE)
+  routeCompatibilityBps       Int         @map("route_compatibility_bps")
+  profitabilityBps            Int         @map("profitability_bps")
+  timeCompatibilityBps        Int         @map("time_compatibility_bps")
+  capacityUtilizationBps      Int         @map("capacity_utilization_bps")
+  scoreBps                    Int         @map("score_bps")
+  estimatedDetourMeters       Int         @map("estimated_detour_meters")
+  estimatedDetourSeconds      Int         @map("estimated_detour_seconds")
+  estimatedProfitabilityPaise Int?        @map("estimated_profitability_paise")
+  explanation                 Json
+  mapsProvider                String      @map("maps_provider") @db.VarChar(20)
+  isMockRoute                 Boolean     @default(false) @map("is_mock_route")
+  createdAt                   DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                   DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  load         Load              @relation(fields: [loadId], references: [id], onDelete: Restrict)
+  availability TruckAvailability @relation(fields: [availabilityId], references: [id], onDelete: Restrict)
+  offers       Offer[]
+
+  @@unique([loadId, availabilityId])
+  @@index([availabilityId, status, scoreBps])
+  @@index([loadId, status, scoreBps])
+  @@map("matches")
+}
+
+model Offer {
+  id                 String      @id @default(uuid()) @db.Uuid
+  matchId            String      @map("match_id") @db.Uuid
+  agencyId           String      @map("agency_id") @db.Uuid
+  proposedPricePaise Int         @map("proposed_price_paise")
+  currency           String      @default("INR") @db.Char(3)
+  expiresAt          DateTime    @map("expires_at") @db.Timestamptz(3)
+  status             OfferStatus @default(PENDING)
+  createdAt          DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  match   Match   @relation(fields: [matchId], references: [id], onDelete: Restrict)
+  agency  Agency  @relation(fields: [agencyId], references: [id], onDelete: Restrict)
+  booking Booking?
+
+  @@unique([matchId, agencyId])
+  @@index([agencyId, status, createdAt])
+  @@index([matchId, status])
+  @@index([expiresAt])
+  @@map("offers")
+}
+
+model Booking {
+  id                 String        @id @default(uuid()) @db.Uuid
+  offerId            String        @unique @map("offer_id") @db.Uuid
+  loadId             String        @unique @map("load_id") @db.Uuid
+  availabilityId     String        @unique @map("availability_id") @db.Uuid
+  shipperUserId      String        @map("shipper_user_id") @db.Uuid
+  agencyId           String        @map("agency_id") @db.Uuid
+  idempotencyKey     String        @map("idempotency_key") @db.VarChar(128)
+  requestFingerprint String        @map("request_fingerprint") @db.Char(64)
+  status             BookingStatus @default(CONFIRMED)
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  offer       Offer             @relation(fields: [offerId], references: [id], onDelete: Restrict)
+  load        Load              @relation(fields: [loadId], references: [id], onDelete: Restrict)
+  availability TruckAvailability @relation(fields: [availabilityId], references: [id], onDelete: Restrict)
+  shipper     User              @relation(fields: [shipperUserId], references: [id], onDelete: Restrict)
+  agency      Agency            @relation(fields: [agencyId], references: [id], onDelete: Restrict)
+  events      ShipmentEvent[]
+
+  @@unique([shipperUserId, idempotencyKey])
+  @@index([shipperUserId, status, createdAt])
+  @@index([agencyId, status, createdAt])
+  @@map("bookings")
+}
+
+model ShipmentEvent {
+  id          String            @id @default(uuid()) @db.Uuid
+  bookingId   String            @map("booking_id") @db.Uuid
+  actorUserId String            @map("actor_user_id") @db.Uuid
+  type        ShipmentEventType
+  details     Json?
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  actor   User    @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([bookingId, createdAt])
+  @@map("shipment_events")
+}
+
+model Notification {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  type      NotificationType
+  title     String           @db.VarChar(160)
+  body      String           @db.VarChar(1000)
+  data      Json?
+  readAt    DateTime?        @map("read_at") @db.Timestamptz(3)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+  @@map("notifications")
+}
+
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  action      String   @db.VarChar(100)
+  entityType  String   @map("entity_type") @db.VarChar(80)
+  entityId    String   @map("entity_id") @db.VarChar(80)
+  metadata    Json?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  actor User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@map("audit_logs")
 }
 
 model RefreshSession {

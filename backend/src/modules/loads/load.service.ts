@@ -1,4 +1,5 @@
 import { AppError } from "../../shared/errors/app-error.js";
+import { invalidateCacheScope } from "../../integrations/redis/cache.js";
 import { loadRepository } from "./load.repository.js";
 import { toLoadSummary, type CreateLoadInput, type ListLoadInput, type LoadList, type LoadSummary, type UpdateLoadInput } from "./load.types.js";
 
@@ -18,7 +19,9 @@ const validateWindows = (input: UpdateLoadInput, current?: { pickupWindowStart: 
 
 export const createLoad = async (shipperUserId: string, input: CreateLoadInput): Promise<LoadSummary> => {
   validateWindows(input);
-  return toLoadSummary(await loadRepository.create(shipperUserId, input));
+  const load = await loadRepository.create(shipperUserId, input);
+  await invalidateCacheScope("matches");
+  return toLoadSummary(load);
 };
 export const getLoad = async (shipperUserId: string, loadId: string): Promise<LoadSummary> => {
   const load = await loadRepository.findByIdAndShipperId(loadId, shipperUserId);
@@ -34,5 +37,7 @@ export const updateLoad = async (shipperUserId: string, loadId: string, input: U
   if (!load) throw notFound();
   if (load.status !== "OPEN") throw conflict("Only open loads can be changed or cancelled.");
   validateWindows(input, load);
-  return toLoadSummary(await loadRepository.update(load, input));
+  const updated = await loadRepository.update(load, input);
+  await invalidateCacheScope("matches");
+  return toLoadSummary(updated);
 };

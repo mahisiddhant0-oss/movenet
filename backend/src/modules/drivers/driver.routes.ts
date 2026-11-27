@@ -2,6 +2,7 @@ import { Router } from "express";
 
 import { requireAuthentication } from "../../middleware/authentication.js";
 import { requireRoles } from "../../middleware/authorization.js";
+import { apiRateLimiter } from "../../middleware/rate-limit.js";
 import {
   createMyDriver,
   getMyDriver,
@@ -12,6 +13,7 @@ import {
 export const driverRouter = Router();
 
 driverRouter.use(requireAuthentication, requireRoles("AGENCY"));
+driverRouter.use(apiRateLimiter);
 
 driverRouter.post("/", createMyDriver);
 driverRouter.get("/", listMyDrivers);

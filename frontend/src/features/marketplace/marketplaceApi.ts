@@ -42,6 +42,16 @@ export type AvailabilitySummary = {
   status: "PUBLISHED" | "CANCELLED";
 };
 
+export type AdminOverview = {
+  users: number;
+  agencies: number;
+  pendingAgencies: number;
+  openLoads: number;
+  activeTrucks: number;
+  bookings: number;
+  bookingStatuses: Array<{ status: string; _count: { _all: number } }>;
+};
+
 type PaginatedResponse<TKey extends string, TItem> = {
   pagination: Pagination;
 } & Record<TKey, TItem[]>;
@@ -97,3 +107,6 @@ export const getAgencyOverview = async (accessToken: string): Promise<{
     trucks: trucks.trucks
   };
 };
+
+export const getAdminOverview = (accessToken: string): Promise<AdminOverview> =>
+  authenticatedApiRequest(accessToken, "/admin/overview");

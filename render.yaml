@@ -3,7 +3,8 @@ services:
     runtime: node
     name: movenet-api
     region: singapore
-    plan: starter
+    # Free-tier portfolio deployment. The API may spin down after inactivity.
+    plan: free
     rootDir: backend
     buildCommand: npm ci && npm run prisma:generate && npm run build
     preDeployCommand: npm run prisma:deploy
@@ -15,9 +16,14 @@ services:
       - key: FRONTEND_ORIGIN
         sync: false
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: movenet-postgres
+          property: connectionString
       - key: REDIS_URL
-        sync: false
+        fromService:
+          name: movenet-cache
+          type: keyvalue
+          property: connectionString
       - key: JWT_ACCESS_TOKEN_SECRET
         generateValue: true
       - key: JWT_ACCESS_TOKEN_TTL_SECONDS
@@ -31,9 +37,10 @@ services:
       - key: JWT_AUDIENCE
         value: movenet-web
       - key: MAPS_PROVIDER
-        value: google
-      - key: GOOGLE_MAPS_API_KEY
-        sync: false
+        # Google Maps requires a separately billed Google Cloud project. The
+        # development adapter keeps this cardless deployment usable, but it
+        # must never be presented as real-world routing data.
+        value: mock
       - key: ROUTING_CACHE_TTL_SECONDS
         value: "900"
       - key: MATCHING_MAX_PICKUP_DISTANCE_KM
@@ -64,3 +71,17 @@ services:
         value: "300"
       - key: RATE_LIMIT_API_WINDOW_SECONDS
         value: "60"
+
+  - type: keyvalue
+    name: movenet-cache
+    region: singapore
+    plan: free
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: []
+
+databases:
+  - name: movenet-postgres
+    region: singapore
+    plan: free
+    databaseName: movenet
+    user: movenet

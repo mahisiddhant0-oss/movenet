@@ -17,9 +17,17 @@ export type LoadSummary = {
   title: string;
 };
 
-type AgencyProfile = {
+export type AgencyProfile = {
   businessName: string;
+  contactPhone: string;
+  description: string | null;
   verificationStatus: "PENDING" | "VERIFIED" | "REJECTED";
+};
+
+export type CreateAgencyProfileRequest = {
+  businessName: string;
+  contactPhone: string;
+  description?: string;
 };
 
 export type TruckSummary = {
@@ -68,37 +76,31 @@ export const getAgencyOverview = async (accessToken: string): Promise<{
   drivers: DriverSummary[];
   trucks: TruckSummary[];
 }> => {
-  const [agencyResult, trucksResult, driversResult, availabilityResult] =
-    await Promise.allSettled([
-      authenticatedApiRequest<{ agency: AgencyProfile }>(accessToken, "/agencies/me"),
-      authenticatedApiRequest<PaginatedResponse<"trucks", TruckSummary>>(accessToken, "/trucks?page=1&pageSize=1"),
-      authenticatedApiRequest<PaginatedResponse<"drivers", DriverSummary>>(accessToken, "/drivers?page=1&pageSize=1"),
-      authenticatedApiRequest<PaginatedResponse<"availabilities", AvailabilitySummary>>(
-        accessToken,
-        "/availability?page=1&pageSize=5"
-      )
-    ]);
+  let agency: AgencyProfile | null = null;
 
-  const resultOrThrow = <T,>(result: PromiseSettledResult<T>): T => {
-    if (result.status === "rejected") {
-      throw result.reason;
+  try {
+    agency = (await authenticatedApiRequest<{ agency: AgencyProfile }>(
+      accessToken,
+      "/agencies/me"
+    )).agency;
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.code !== "AGENCY_PROFILE_NOT_FOUND") {
+      throw error;
     }
 
-    return result.value;
-  };
-
-  if (
-    agencyResult.status === "rejected" &&
-    (!(agencyResult.reason instanceof ApiError) ||
-      agencyResult.reason.code !== "AGENCY_PROFILE_NOT_FOUND")
-  ) {
-    throw agencyResult.reason;
+    // Fleet resources are scoped to an agency profile, so do not request them
+    // until this prerequisite exists. This gives new agency users a clean setup flow.
+    return { agency: null, availabilities: [], drivers: [], trucks: [] };
   }
 
-  const agency = agencyResult.status === "fulfilled" ? agencyResult.value.agency : null;
-  const trucks = resultOrThrow(trucksResult);
-  const drivers = resultOrThrow(driversResult);
-  const availabilities = resultOrThrow(availabilityResult);
+  const [trucks, drivers, availabilities] = await Promise.all([
+    authenticatedApiRequest<PaginatedResponse<"trucks", TruckSummary>>(accessToken, "/trucks?page=1&pageSize=1"),
+    authenticatedApiRequest<PaginatedResponse<"drivers", DriverSummary>>(accessToken, "/drivers?page=1&pageSize=1"),
+    authenticatedApiRequest<PaginatedResponse<"availabilities", AvailabilitySummary>>(
+      accessToken,
+      "/availability?page=1&pageSize=5"
+    )
+  ]);
 
   return {
     agency,
@@ -107,6 +109,16 @@ export const getAgencyOverview = async (accessToken: string): Promise<{
     trucks: trucks.trucks
   };
 };
+
+export const createAgencyProfile = (
+  accessToken: string,
+  request: CreateAgencyProfileRequest
+): Promise<{ agency: AgencyProfile }> =>
+  authenticatedApiRequest<{ agency: AgencyProfile }>(accessToken, "/agencies", {
+    body: JSON.stringify(request),
+    headers: { "Content-Type": "application/json" },
+    method: "POST"
+  });
 
 export const getAdminOverview = (accessToken: string): Promise<AdminOverview> =>
   authenticatedApiRequest(accessToken, "/admin/overview");

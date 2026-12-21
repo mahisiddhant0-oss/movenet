@@ -1,32 +1,32 @@
-/* Hallmark · v2.0.0 · theme: wayfind (adapted to MoveNet brand) · redesign: full · scope: site and app screens */
-/* Critique: rounded-card surfaces and decorative blooms are replaced by a route-aware, ruled operational system. */
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Avenir Next", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", "Avenir Next", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
-  --color-movenet-forest: #123d2a;
-  --color-movenet-emerald: #168a55;
-  --color-movenet-mint: #eaf7ef;
-  --color-movenet-surface: #f8faf9;
-  --color-movenet-text: #17231c;
-  --color-movenet-muted: #526158;
-  --color-movenet-border: #c6d4cb;
-  --color-movenet-cloud: #eef3ef;
-  --color-movenet-ink: #0c2116;
+  --color-movenet-forest: #101827;
+  --color-movenet-emerald: #f15a24;
+  --color-movenet-mint: #fff0e8;
+  --color-movenet-surface: #f7f5ef;
+  --color-movenet-text: #111827;
+  --color-movenet-muted: #667085;
+  --color-movenet-border: #d9dde5;
+  --color-movenet-cloud: #f0f2f5;
+  --color-movenet-ink: #09111f;
   --color-movenet-paper: #ffffff;
-  --color-movenet-signal: #f3bd4f;
+  --color-movenet-signal: #f15a24;
+  --color-movenet-success: #168a55;
+  --color-movenet-success-soft: #eaf7ef;
   --color-movenet-danger: #b42318;
 }
 
 :root {
   --movenet-focus: var(--color-movenet-emerald);
   --movenet-rule: 1px solid var(--color-movenet-border);
-  --movenet-rule-strong: 2px solid var(--color-movenet-forest);
+  --movenet-rule-strong: 1px solid var(--color-movenet-border);
   --movenet-control-height: 48px;
   --movenet-container: 80rem;
   --movenet-gutter: clamp(1.25rem, 3vw, 3rem);
-  --movenet-transition: 140ms ease-out;
+  --movenet-transition: 180ms ease-out;
 }
 
 @layer base {
@@ -50,6 +50,7 @@
     background: var(--color-movenet-surface);
     color: var(--color-movenet-text);
     text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
   }
 
   #root { min-height: 100vh; }
@@ -100,15 +101,15 @@
   }
 
   .movenet-panel {
-    border: var(--movenet-rule-strong);
-    border-radius: 0;
+    border: var(--movenet-rule);
+    border-radius: 1rem;
     background: var(--color-movenet-paper);
-    box-shadow: none;
+    box-shadow: 0 12px 36px rgb(16 24 39 / 0.06);
   }
 
   .movenet-panel--ink {
-    border: var(--movenet-rule-strong);
-    border-radius: 0;
+    border: 1px solid rgb(255 255 255 / 0.08);
+    border-radius: 1rem;
     background: var(--color-movenet-forest);
     color: var(--color-movenet-paper);
   }
@@ -123,15 +124,6 @@
 
   .movenet-display { letter-spacing: -0.05em; line-height: 0.94; }
 }
-
-/* Shared full-redesign overrides for existing route modules. */
-:where(.rounded-xl, .rounded-2xl, .rounded-3xl, .rounded-\[2rem\], .rounded-full, .rounded-lg, .rounded-r-xl) {
-  border-radius: 0 !important;
-}
-
-:where(.shadow-sm, .shadow-md, .shadow-lg, .shadow-2xl) { box-shadow: none !important; }
-
-:where([class*="blur-3xl"]) { display: none !important; }
 
 :where(button, a, input, textarea, select) {
   transition-property: background-color, border-color, color, opacity, transform;
@@ -149,6 +141,18 @@
 :where(input, textarea, select) {
   border-width: 1px !important;
   border-color: var(--color-movenet-border) !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
+}
+
+@layer utilities {
+  .movenet-auth-grid {
+    background-image:
+      linear-gradient(rgb(255 255 255 / 0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(255 255 255 / 0.035) 1px, transparent 1px);
+    background-size: 42px 42px;
+  }
+
+  .movenet-route-line {
+    background: linear-gradient(90deg, transparent, #f15a24 14%, #f15a24 86%, transparent);
+    filter: drop-shadow(0 0 10px rgb(241 90 36 / 0.35));
+  }
 }

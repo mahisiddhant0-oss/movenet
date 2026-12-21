@@ -16,6 +16,15 @@ import { Button } from "./components/ui/Button";
 import { LoginPage } from "./pages/LoginPage";
 import { MarketingPage } from "./pages/MarketingPage";
 import { RegistrationPage } from "./pages/RegistrationPage";
+import { PhoneOnboardingPage } from "./pages/PhoneOnboardingPage";
+import { LoadBoardPage } from "./pages/LoadBoardPage";
+import { CreateShipmentPage } from "./pages/CreateShipmentPage";
+import { ShipperShipmentsPage } from "./pages/ShipperShipmentsPage";
+import { AgencyFleetPage } from "./pages/AgencyFleetPage";
+import { AgencyDriversPage } from "./pages/AgencyDriversPage";
+import { AgencyBidsPage } from "./pages/AgencyBidsPage";
+import { MessagesPage } from "./pages/MessagesPage";
+import { WorkspaceProfilePage } from "./pages/WorkspaceProfilePage";
 
 const platformPrinciples = [
   {
@@ -375,16 +384,63 @@ const App = () => {
         <Route element={<MarketingPage kind="about" />} path="/about" />
         <Route element={<LoginPage />} path="/login" />
         <Route element={<RegistrationPage />} path="/register" />
+        <Route element={<ProtectedRoute />}>
+          <Route element={<PhoneOnboardingPage />} path="/onboarding/phone" />
+        </Route>
         <Route element={<ProtectedRoute allowedRoles={["SHIPPER"]} />}>
           <Route
             element={<DashboardPreviewPage role="shipper" />}
             path="/dashboard/shipper"
+          />
+          <Route
+            element={<LoadBoardPage role="shipper" />}
+            path="/dashboard/shipper/load-board"
+          />
+          <Route
+            element={<CreateShipmentPage />}
+            path="/dashboard/shipper/create-shipment"
+          />
+          <Route
+            element={<ShipperShipmentsPage />}
+            path="/dashboard/shipper/shipments"
+          />
+          <Route
+            element={<MessagesPage role="shipper" />}
+            path="/dashboard/shipper/messages"
+          />
+          <Route
+            element={<WorkspaceProfilePage role="shipper" />}
+            path="/dashboard/shipper/profile"
           />
         </Route>
         <Route element={<ProtectedRoute allowedRoles={["AGENCY"]} />}>
           <Route
             element={<DashboardPreviewPage role="agency" />}
             path="/dashboard/agency"
+          />
+          <Route
+            element={<LoadBoardPage role="agency" />}
+            path="/dashboard/agency/load-board"
+          />
+          <Route
+            element={<AgencyFleetPage />}
+            path="/dashboard/agency/fleet"
+          />
+          <Route
+            element={<AgencyDriversPage />}
+            path="/dashboard/agency/drivers"
+          />
+          <Route
+            element={<AgencyBidsPage />}
+            path="/dashboard/agency/bids"
+          />
+          <Route
+            element={<MessagesPage role="agency" />}
+            path="/dashboard/agency/messages"
+          />
+          <Route
+            element={<WorkspaceProfilePage role="agency" />}
+            path="/dashboard/agency/profile"
           />
         </Route>
         <Route element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>

@@ -6,7 +6,7 @@ import {
   UsersRound,
   type LucideIcon
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
 
 import { useAuth } from "../app/providers/AuthProvider";
 import {
@@ -21,6 +21,7 @@ import {
   getAgencyOverview,
   getAdminOverview,
   getMyLoads,
+  createAgencyProfile,
   type AdminOverview,
   type AvailabilitySummary,
   type LoadSummary
@@ -152,6 +153,8 @@ export const DashboardPreviewPage = ({ role }: DashboardPreviewPageProps) => {
   const [loadWorkspace, setLoadWorkspace] = useState<LoadWorkspaceState | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isCreatingAgency, setIsCreatingAgency] = useState(false);
+  const [agencySetupMessage, setAgencySetupMessage] = useState<string | null>(null);
 
   const loadWorkspaceData = useCallback(async (): Promise<void> => {
     if (!accessToken) return;
@@ -186,6 +189,44 @@ export const DashboardPreviewPage = ({ role }: DashboardPreviewPageProps) => {
   useEffect(() => {
     void loadWorkspaceData();
   }, [loadWorkspaceData]);
+
+  const handleAgencyProfileSetup = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
+    event.preventDefault();
+
+    if (!accessToken) return;
+
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const businessName = formData.get("businessName");
+    const contactPhone = formData.get("contactPhone");
+    const description = formData.get("description");
+
+    if (typeof businessName !== "string" || typeof contactPhone !== "string") {
+      setAgencySetupMessage("Enter your agency name and contact phone number.");
+      return;
+    }
+
+    setAgencySetupMessage(null);
+    setIsCreatingAgency(true);
+
+    try {
+      await createAgencyProfile(accessToken, {
+        businessName: businessName.trim(),
+        contactPhone: contactPhone.trim(),
+        ...(typeof description === "string" && description.trim()
+          ? { description: description.trim() }
+          : {})
+      });
+      form.reset();
+      await loadWorkspaceData();
+    } catch (error) {
+      setAgencySetupMessage(
+        getApiErrorMessage(error, "We could not create your agency profile. Please try again.")
+      );
+    } finally {
+      setIsCreatingAgency(false);
+    }
+  };
 
   const roleNavigationItems = navigationItems.filter(
     (item) => item.to === `/dashboard/${role}`
@@ -302,6 +343,74 @@ export const DashboardPreviewPage = ({ role }: DashboardPreviewPageProps) => {
     }
 
     if (role === "agency" && agencyWorkspace) {
+      if (!agencyWorkspace.agencyName) {
+        return (
+          <section className="border border-movenet-border bg-white p-6 shadow-sm sm:p-8" aria-labelledby="agency-setup-heading">
+            <StatusBadge variant="warning">One-time setup</StatusBadge>
+            <h2 className="mt-4 text-2xl font-bold tracking-tight text-movenet-text" id="agency-setup-heading">
+              Create your agency profile
+            </h2>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-movenet-muted">
+              Add the operating details for your transport business. This lets MoveNet safely scope trucks, drivers, and planned routes to your agency.
+            </p>
+
+            <form className="mt-7 grid gap-5 sm:grid-cols-2" onSubmit={(event) => void handleAgencyProfileSetup(event)}>
+              <div>
+                <label className="mb-2 block text-sm font-semibold text-movenet-text" htmlFor="businessName">
+                  Agency name
+                </label>
+                <input
+                  className="w-full border border-movenet-border bg-white px-4 py-3 text-sm text-movenet-text placeholder:text-movenet-muted/70 focus:border-movenet-emerald focus:outline-none"
+                  id="businessName"
+                  name="businessName"
+                  placeholder="Example Transport Services"
+                  required
+                  type="text"
+                />
+              </div>
+              <div>
+                <label className="mb-2 block text-sm font-semibold text-movenet-text" htmlFor="contactPhone">
+                  Contact phone
+                </label>
+                <input
+                  className="w-full border border-movenet-border bg-white px-4 py-3 text-sm text-movenet-text placeholder:text-movenet-muted/70 focus:border-movenet-emerald focus:outline-none"
+                  id="contactPhone"
+                  name="contactPhone"
+                  placeholder="+91 98765 43210"
+                  required
+                  type="tel"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="mb-2 block text-sm font-semibold text-movenet-text" htmlFor="description">
+                  Brief description <span className="font-normal text-movenet-muted">(optional)</span>
+                </label>
+                <textarea
+                  className="min-h-28 w-full border border-movenet-border bg-white px-4 py-3 text-sm text-movenet-text placeholder:text-movenet-muted/70 focus:border-movenet-emerald focus:outline-none"
+                  id="description"
+                  name="description"
+                  placeholder="Describe the fleet or regions your agency serves."
+                />
+              </div>
+              {agencySetupMessage ? (
+                <p className="sm:col-span-2 text-sm font-medium text-movenet-danger" role="alert">
+                  {agencySetupMessage}
+                </p>
+              ) : null}
+              <div className="sm:col-span-2">
+                <button
+                  className="rounded-none bg-movenet-forest px-5 py-3 text-sm font-semibold text-white hover:bg-movenet-emerald disabled:cursor-not-allowed disabled:opacity-60"
+                  disabled={isCreatingAgency}
+                  type="submit"
+                >
+                  {isCreatingAgency ? "Creating profile…" : "Create agency profile"}
+                </button>
+              </div>
+            </form>
+          </section>
+        );
+      }
+
       return (
         <>
           <div className="flex flex-col justify-between gap-4 border border-movenet-border bg-white p-6 shadow-sm sm:flex-row sm:items-end">

@@ -1,25 +1,19 @@
-import {
-  ArrowRight,
-  CheckCircle2,
-  Eye,
-  EyeOff,
-  Route,
-  Truck,
-  UserRound
-} from "lucide-react";
+import { ArrowRight, Box, Eye, EyeOff, Info, Truck } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router";
+import { Link, Navigate, useLocation, useNavigate } from "react-router";
 
 import { useAuth } from "../app/providers/AuthProvider";
-import { MarketingHeader } from "../components/layout/MarketingHeader";
-import { Button } from "../components/ui/Button";
-import { dashboardPathForRole } from "../features/auth/types";
+import { AuthScaffold } from "../components/auth/AuthScaffold";
+import { OAuthButtons } from "../components/auth/OAuthButtons";
+import { dashboardPathForRole, type AccountRole } from "../features/auth/types";
 import { getApiErrorMessage } from "../lib/api";
 
-type AccountType = "shipper" | "agency";
+type RegistrationLocationState = { role?: AccountRole };
 
 export const RegistrationPage = () => {
-  const [accountType, setAccountType] = useState<AccountType>("shipper");
+  const location = useLocation();
+  const preferredRole = (location.state as RegistrationLocationState | null)?.role;
+  const [accountType, setAccountType] = useState<AccountRole>(preferredRole ?? "shipper");
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formMessage, setFormMessage] = useState<string | null>(null);
@@ -30,21 +24,29 @@ export const RegistrationPage = () => {
     return <Navigate replace to={dashboardPathForRole(user.role)} />;
   }
 
+  const showOAuthNotice = (provider: "google" | "microsoft") => {
+    const label = provider === "google" ? "Google" : "Microsoft";
+    setFormMessage(
+      `${label} OAuth is shown as part of Fragment 1. Account linking will be connected when its backend flow is implemented.`
+    );
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-
     setFormMessage(null);
 
     const form = event.currentTarget;
     const formData = new FormData(form);
     const fullName = formData.get("fullName");
     const email = formData.get("email");
+    const phone = formData.get("phone");
     const password = formData.get("password");
     const confirmPassword = formData.get("confirmPassword");
 
     if (
       typeof fullName !== "string" ||
       typeof email !== "string" ||
+      typeof phone !== "string" ||
       typeof password !== "string" ||
       typeof confirmPassword !== "string"
     ) {
@@ -53,31 +55,25 @@ export const RegistrationPage = () => {
     }
 
     if (password !== confirmPassword) {
-      setFormMessage(
-        "The passwords do not match. Please correct them before continuing."
-      );
+      setFormMessage("The passwords do not match. Please correct them before continuing.");
       return;
     }
 
     setIsSubmitting(true);
-
     try {
-      const authentication = await register({
+      await register({
         email: email.trim(),
         fullName: fullName.trim(),
         password,
         role: accountType
       });
-
-      form.reset();
-      setAccountType("shipper");
-      navigate(dashboardPathForRole(authentication.user.role), { replace: true });
+      navigate("/onboarding/phone", {
+        replace: true,
+        state: { phone: phone.trim() }
+      });
     } catch (error) {
       setFormMessage(
-        getApiErrorMessage(
-          error,
-          "We could not create your account. Please try again."
-        )
+        getApiErrorMessage(error, "We could not create your account. Please try again.")
       );
     } finally {
       setIsSubmitting(false);
@@ -85,263 +81,102 @@ export const RegistrationPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-movenet-surface">
-      <MarketingHeader />
-
-      <main className="mx-auto grid min-h-[calc(100vh-73px)] max-w-7xl lg:grid-cols-[0.9fr_1.1fr]">
-        <aside className="relative hidden overflow-hidden bg-movenet-forest px-12 py-16 text-white lg:flex lg:flex-col lg:justify-between">
-          <div className="relative">
-            <span className="flex size-12 items-center justify-center rounded-2xl bg-white/10 text-movenet-mint">
-              <Route aria-hidden="true" className="size-6" />
-            </span>
-
-            <h1 className="mt-10 max-w-md text-5xl font-bold tracking-tight">
-              Help make every journey more useful.
-            </h1>
-
-            <p className="movenet-label mt-5 text-movenet-mint">Start with clarity</p>
-
-            <p className="mt-6 max-w-md text-base leading-7 text-movenet-mint/85">
-              MoveNet brings shipment needs and planned truck availability into
-              one product workflow, starting with the people who make logistics
-              happen every day.
-            </p>
-          </div>
-
-          <div className="relative rounded-2xl border border-white/15 bg-white/10 p-5">
-            <p className="text-sm font-bold text-white">
-              The first version will focus on:
-            </p>
-            <ul className="mt-4 space-y-3">
-              <li className="flex items-start gap-3 text-sm text-movenet-mint/90">
-                <CheckCircle2
-                  aria-hidden="true"
-                  className="mt-0.5 size-5 shrink-0"
-                />
-                Clear shipment and availability details
-              </li>
-              <li className="flex items-start gap-3 text-sm text-movenet-mint/90">
-                <CheckCircle2
-                  aria-hidden="true"
-                  className="mt-0.5 size-5 shrink-0"
-                />
-                Explainable route-fit recommendations
-              </li>
-              <li className="flex items-start gap-3 text-sm text-movenet-mint/90">
-                <CheckCircle2
-                  aria-hidden="true"
-                  className="mt-0.5 size-5 shrink-0"
-                />
-                Safer offer and booking workflows
-              </li>
-            </ul>
-          </div>
-        </aside>
-
-        <section className="flex items-center px-6 py-12 sm:px-10 lg:px-16">
-          <div className="mx-auto w-full max-w-xl">
-            <h2 className="text-3xl font-bold tracking-tight text-movenet-text">
-              Join the MoveNet journey
+    <AuthScaffold>
+      <div className="rounded-2xl border border-movenet-border bg-white p-6 shadow-[0_24px_70px_rgba(16,24,39,0.10)] sm:p-9">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h2 className="text-3xl font-extrabold tracking-[-0.04em] text-movenet-forest">
+              Create your MoveNet account
             </h2>
-
-            <p className="movenet-label mt-3 text-movenet-emerald">Create account</p>
-
-            <p className="mt-3 text-sm leading-6 text-movenet-muted">
-              Create a secure account as a shipper or transport agency to
-              access your MoveNet workspace.
-            </p>
-
-            <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
-              <div>
-                <label
-                  className="mb-2 block text-sm font-semibold text-movenet-text"
-                  htmlFor="fullName"
-                >
-                  Full name
-                </label>
-                <input
-                  autoComplete="name"
-                  className="w-full rounded-xl border border-movenet-border bg-white px-4 py-3 text-sm text-movenet-text shadow-sm transition placeholder:text-movenet-muted/70 focus:border-movenet-emerald focus:outline-none"
-                  id="fullName"
-                  name="fullName"
-                  placeholder="Your full name"
-                  required
-                  type="text"
-                />
-              </div>
-
-              <div>
-                <label
-                  className="mb-2 block text-sm font-semibold text-movenet-text"
-                  htmlFor="email"
-                >
-                  Work email
-                </label>
-                <input
-                  autoComplete="email"
-                  className="w-full rounded-xl border border-movenet-border bg-white px-4 py-3 text-sm text-movenet-text shadow-sm transition placeholder:text-movenet-muted/70 focus:border-movenet-emerald focus:outline-none"
-                  id="email"
-                  name="email"
-                  placeholder="you@company.com"
-                  required
-                  type="email"
-                />
-              </div>
-
-              <fieldset>
-                <legend className="mb-3 text-sm font-semibold text-movenet-text">
-                  I am joining as a
-                </legend>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label
-                    className={
-                      accountType === "shipper"
-                        ? "cursor-pointer rounded-2xl border-2 border-movenet-emerald bg-movenet-mint p-4"
-                        : "cursor-pointer rounded-2xl border border-movenet-border bg-white p-4 transition hover:border-movenet-emerald"
-                    }
-                  >
-                    <input
-                      checked={accountType === "shipper"}
-                      className="sr-only"
-                      name="accountType"
-                      onChange={() => setAccountType("shipper")}
-                      type="radio"
-                      value="shipper"
-                    />
-                    <UserRound
-                      aria-hidden="true"
-                      className="size-5 text-movenet-emerald"
-                    />
-                    <span className="mt-3 block text-sm font-bold text-movenet-forest">
-                      Shipper
-                    </span>
-                    <span className="mt-1 block text-xs leading-5 text-movenet-muted">
-                      I need to move goods.
-                    </span>
-                  </label>
-
-                  <label
-                    className={
-                      accountType === "agency"
-                        ? "cursor-pointer rounded-2xl border-2 border-movenet-emerald bg-movenet-mint p-4"
-                        : "cursor-pointer rounded-2xl border border-movenet-border bg-white p-4 transition hover:border-movenet-emerald"
-                    }
-                  >
-                    <input
-                      checked={accountType === "agency"}
-                      className="sr-only"
-                      name="accountType"
-                      onChange={() => setAccountType("agency")}
-                      type="radio"
-                      value="agency"
-                    />
-                    <Truck
-                      aria-hidden="true"
-                      className="size-5 text-movenet-emerald"
-                    />
-                    <span className="mt-3 block text-sm font-bold text-movenet-forest">
-                      Transport agency
-                    </span>
-                    <span className="mt-1 block text-xs leading-5 text-movenet-muted">
-                      I manage truck capacity.
-                    </span>
-                  </label>
-                </div>
-              </fieldset>
-
-              <div className="grid gap-5 sm:grid-cols-2">
-                <div>
-                  <label
-                    className="mb-2 block text-sm font-semibold text-movenet-text"
-                    htmlFor="password"
-                  >
-                    Password
-                  </label>
-
-                  <div className="relative">
-                    <input
-                      autoComplete="new-password"
-                      className="w-full rounded-xl border border-movenet-border bg-white px-4 py-3 pr-12 text-sm text-movenet-text shadow-sm transition placeholder:text-movenet-muted/70 focus:border-movenet-emerald focus:outline-none"
-                      id="password"
-                      minLength={12}
-                      name="password"
-                      placeholder="At least 12 characters"
-                      required
-                      type={isPasswordVisible ? "text" : "password"}
-                    />
-
-                    <button
-                      aria-label={
-                        isPasswordVisible ? "Hide password" : "Show password"
-                      }
-                      className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-xl text-movenet-muted transition hover:text-movenet-forest"
-                      onClick={() =>
-                        setIsPasswordVisible((currentValue) => !currentValue)
-                      }
-                      type="button"
-                    >
-                      {isPasswordVisible ? (
-                        <EyeOff aria-hidden="true" className="size-5" />
-                      ) : (
-                        <Eye aria-hidden="true" className="size-5" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                <div>
-                  <label
-                    className="mb-2 block text-sm font-semibold text-movenet-text"
-                    htmlFor="confirmPassword"
-                  >
-                    Confirm password
-                  </label>
-                  <input
-                    autoComplete="new-password"
-                    className="w-full rounded-xl border border-movenet-border bg-white px-4 py-3 text-sm text-movenet-text shadow-sm transition placeholder:text-movenet-muted/70 focus:border-movenet-emerald focus:outline-none"
-                    id="confirmPassword"
-                    minLength={12}
-                    name="confirmPassword"
-                    placeholder="Repeat your password"
-                    required
-                    type={isPasswordVisible ? "text" : "password"}
-                  />
-                </div>
-              </div>
-
-              {formMessage ? (
-                <p
-                  aria-live="assertive"
-                  className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-800"
-                  role="alert"
-                >
-                  {formMessage}
-                </p>
-              ) : null}
-
-              <Button
-                className="w-full"
-                disabled={isSessionLoading || isSubmitting}
-                type="submit"
-              >
-                {isSubmitting ? "Creating account…" : "Create account"}
-                <ArrowRight aria-hidden="true" className="size-4" />
-              </Button>
-            </form>
-
-            <p className="mt-7 text-center text-sm text-movenet-muted">
-              Already have an account?{" "}
-              <Link
-                className="font-bold text-movenet-emerald transition hover:text-movenet-forest"
-                to="/login"
-              >
-                Sign in
-              </Link>
+            <p className="mt-2 text-sm text-movenet-muted">
+              Join as a shipper or carrier and complete verification.
             </p>
           </div>
-        </section>
-      </main>
-    </div>
+          <Link className="text-sm font-bold text-movenet-emerald" to="/login">
+            Sign in
+          </Link>
+        </div>
+
+        <div className="mt-7">
+          <OAuthButtons onUnavailable={showOAuthNotice} />
+        </div>
+
+        <div className="my-6 flex items-center gap-4 text-xs font-semibold text-movenet-muted">
+          <span className="h-px flex-1 bg-movenet-border" />
+          or create with work email
+          <span className="h-px flex-1 bg-movenet-border" />
+        </div>
+
+        <form className="space-y-5" onSubmit={handleSubmit}>
+          <fieldset>
+            <legend className="mb-3 text-sm font-bold text-movenet-text">
+              How will you use MoveNet?
+            </legend>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className={`cursor-pointer rounded-xl border p-4 ${accountType === "shipper" ? "border-movenet-emerald bg-movenet-mint ring-1 ring-movenet-emerald" : "border-movenet-border hover:border-slate-400"}`}>
+                <input className="sr-only" checked={accountType === "shipper"} name="accountType" onChange={() => setAccountType("shipper")} type="radio" />
+                <Box aria-hidden="true" className="size-5 text-movenet-emerald" />
+                <span className="mt-3 block text-sm font-extrabold text-movenet-text">I’m a Shipper</span>
+                <span className="mt-1 block text-xs text-movenet-muted">I need to move goods</span>
+              </label>
+              <label className={`cursor-pointer rounded-xl border p-4 ${accountType === "agency" ? "border-movenet-emerald bg-movenet-mint ring-1 ring-movenet-emerald" : "border-movenet-border hover:border-slate-400"}`}>
+                <input className="sr-only" checked={accountType === "agency"} name="accountType" onChange={() => setAccountType("agency")} type="radio" />
+                <Truck aria-hidden="true" className="size-5 text-movenet-emerald" />
+                <span className="mt-3 block text-sm font-extrabold text-movenet-text">I’m a Carrier</span>
+                <span className="mt-1 block text-xs text-movenet-muted">I transport loads</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-2 block text-sm font-bold text-movenet-text" htmlFor="fullName">Full name</label>
+              <input autoComplete="name" className="min-h-12 w-full rounded-xl border bg-white px-4 text-sm focus:border-movenet-emerald focus:outline-none" id="fullName" name="fullName" placeholder="Aman Singh" required />
+            </div>
+            <div>
+              <label className="mb-2 block text-sm font-bold text-movenet-text" htmlFor="phone">Official phone number</label>
+              <input autoComplete="tel" className="min-h-12 w-full rounded-xl border bg-white px-4 text-sm focus:border-movenet-emerald focus:outline-none" id="phone" name="phone" placeholder="+91 98765 43210" required type="tel" />
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-2 block text-sm font-bold text-movenet-text" htmlFor="email">Official work email</label>
+            <input autoComplete="email" className="min-h-12 w-full rounded-xl border bg-white px-4 text-sm focus:border-movenet-emerald focus:outline-none" id="email" name="email" placeholder="name@company.com" required type="email" />
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-2 block text-sm font-bold text-movenet-text" htmlFor="password">Password</label>
+              <div className="relative">
+                <input autoComplete="new-password" className="min-h-12 w-full rounded-xl border bg-white px-4 pr-11 text-sm focus:border-movenet-emerald focus:outline-none" id="password" minLength={10} name="password" placeholder="Minimum 10 characters" required type={isPasswordVisible ? "text" : "password"} />
+                <button aria-label={isPasswordVisible ? "Hide password" : "Show password"} className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-movenet-muted" onClick={() => setIsPasswordVisible((value) => !value)} type="button">
+                  {isPasswordVisible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                </button>
+              </div>
+            </div>
+            <div>
+              <label className="mb-2 block text-sm font-bold text-movenet-text" htmlFor="confirmPassword">Confirm password</label>
+              <input autoComplete="new-password" className="min-h-12 w-full rounded-xl border bg-white px-4 text-sm focus:border-movenet-emerald focus:outline-none" id="confirmPassword" minLength={10} name="confirmPassword" placeholder="Repeat password" required type={isPasswordVisible ? "text" : "password"} />
+            </div>
+          </div>
+
+          {formMessage ? (
+            <p aria-live="polite" className="flex items-start gap-2 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm leading-6 text-orange-900" role="status">
+              <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+              {formMessage}
+            </p>
+          ) : null}
+
+          <button className="flex min-h-13 w-full items-center justify-center gap-2 rounded-xl bg-movenet-emerald px-5 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(241,90,36,0.22)] hover:bg-[#d94a17] disabled:opacity-60" disabled={isSessionLoading || isSubmitting} type="submit">
+            {isSubmitting ? "Creating account…" : "Create account and verify phone"}
+            <ArrowRight aria-hidden="true" className="size-4" />
+          </button>
+        </form>
+
+        <p className="mt-5 text-center text-xs leading-5 text-movenet-muted">
+          By continuing, you agree to MoveNet’s Terms of Service and Privacy Policy.
+        </p>
+      </div>
+    </AuthScaffold>
   );
 };

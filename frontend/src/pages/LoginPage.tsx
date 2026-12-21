@@ -1,30 +1,20 @@
-import {
-  ArrowRight,
-  CheckCircle2,
-  Eye,
-  EyeOff,
-  Route,
-  ShieldCheck
-} from "lucide-react";
+import { ArrowRight, Box, Eye, EyeOff, Info, Truck } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 
 import { useAuth } from "../app/providers/AuthProvider";
-import { MarketingHeader } from "../components/layout/MarketingHeader";
-import { Button } from "../components/ui/Button";
-import { getApiErrorMessage } from "../lib/api";
+import { AuthScaffold } from "../components/auth/AuthScaffold";
+import { OAuthButtons } from "../components/auth/OAuthButtons";
 import { dashboardPathForRole } from "../features/auth/types";
+import { getApiErrorMessage } from "../lib/api";
 
-type LoginLocationState = {
-  from?: unknown;
-};
+type LoginLocationState = { from?: unknown };
 
 const getPostLoginPath = (
   state: LoginLocationState | null,
   fallbackPath: string
 ): string => {
   const requestedPath = state?.from;
-
   if (
     typeof requestedPath === "string" &&
     requestedPath.startsWith("/") &&
@@ -32,10 +22,8 @@ const getPostLoginPath = (
   ) {
     return requestedPath;
   }
-
   return fallbackPath;
 };
-
 export const LoginPage = () => {
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -48,28 +36,29 @@ export const LoginPage = () => {
     return <Navigate replace to={dashboardPathForRole(user.role)} />;
   }
 
+  const showOAuthNotice = (provider: "google" | "microsoft") => {
+    const label = provider === "google" ? "Google" : "Microsoft";
+    setFormMessage(
+      `${label} OAuth is prepared in the interface. The secure backend connection will be added during the authentication integration phase.`
+    );
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setFormMessage(null);
-
     const form = event.currentTarget;
     const formData = new FormData(form);
     const email = formData.get("email");
     const password = formData.get("password");
 
     if (typeof email !== "string" || typeof password !== "string") {
-      setFormMessage("Please enter your email address and password.");
+      setFormMessage("Please enter your work email and password.");
       return;
     }
 
     setIsSubmitting(true);
-
     try {
-      const authentication = await login({
-        email: email.trim(),
-        password
-      });
-
+      const authentication = await login({ email: email.trim(), password });
       form.reset();
       navigate(
         getPostLoginPath(
@@ -80,10 +69,7 @@ export const LoginPage = () => {
       );
     } catch (error) {
       setFormMessage(
-        getApiErrorMessage(
-          error,
-          "We could not sign you in. Please try again."
-        )
+        getApiErrorMessage(error, "We could not sign you in. Please try again.")
       );
     } finally {
       setIsSubmitting(false);
@@ -91,159 +77,117 @@ export const LoginPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-movenet-surface">
-      <MarketingHeader />
+    <AuthScaffold>
+      <div className="rounded-2xl border border-movenet-border bg-white p-6 shadow-[0_24px_70px_rgba(16,24,39,0.10)] sm:p-9">
+        <div className="text-center">
+          <h2 className="text-3xl font-extrabold tracking-[-0.04em] text-movenet-forest sm:text-4xl">
+            Welcome to MoveNet
+          </h2>
+          <p className="mt-2 text-base text-movenet-muted">
+            Sign in to post or find freight jobs
+          </p>
+        </div>
 
-      <main className="mx-auto grid min-h-[calc(100vh-73px)] max-w-7xl lg:grid-cols-[0.9fr_1.1fr]">
-        <aside className="relative hidden overflow-hidden bg-movenet-forest px-12 py-16 text-white lg:flex lg:flex-col lg:justify-between">
-          <div className="relative">
-            <span className="flex size-12 items-center justify-center rounded-2xl bg-white/10 text-movenet-mint">
-              <Route aria-hidden="true" className="size-6" />
-            </span>
+        <div className="mt-7">
+          <OAuthButtons onUnavailable={showOAuthNotice} />
+        </div>
 
-            <h1 className="mt-10 max-w-md text-5xl font-bold tracking-tight">
-              Better movement begins with clearer decisions.
-            </h1>
+        <div className="my-6 flex items-center gap-4 text-xs font-semibold text-movenet-muted">
+          <span className="h-px flex-1 bg-movenet-border" />
+          or continue with your work account
+          <span className="h-px flex-1 bg-movenet-border" />
+        </div>
 
-            <p className="movenet-label mt-5 text-movenet-mint">Welcome back</p>
-
-            <p className="mt-6 max-w-md text-base leading-7 text-movenet-mint/85">
-              MoveNet is being designed to make return-trip logistics more
-              visible, explainable, and useful for shippers and transport
-              agencies.
-            </p>
+        <form className="space-y-4" onSubmit={handleSubmit}>
+          <div>
+            <label className="mb-2 block text-sm font-bold text-movenet-text" htmlFor="email">
+              Official work email
+            </label>
+            <input
+              autoComplete="email"
+              className="min-h-13 w-full rounded-xl border bg-white px-4 text-sm text-movenet-text shadow-sm placeholder:text-slate-400 focus:border-movenet-emerald focus:outline-none"
+              id="email"
+              name="email"
+              placeholder="name@company.com"
+              required
+              type="email"
+            />
           </div>
 
-          <div className="relative space-y-4">
-            <div className="flex items-start gap-3">
-              <CheckCircle2
-                aria-hidden="true"
-                className="mt-0.5 size-5 shrink-0 text-movenet-mint"
-              />
-              <p className="text-sm text-movenet-mint/90">
-                Purpose-built for logistics workflows.
-              </p>
+          <div>
+            <div className="mb-2 flex items-center justify-between gap-4">
+              <label className="block text-sm font-bold text-movenet-text" htmlFor="password">
+                Password
+              </label>
+              <span className="text-xs font-semibold text-movenet-muted">Secure account access</span>
             </div>
-
-            <div className="flex items-start gap-3">
-              <ShieldCheck
-                aria-hidden="true"
-                className="mt-0.5 size-5 shrink-0 text-movenet-mint"
+            <div className="relative">
+              <input
+                autoComplete="current-password"
+                className="min-h-13 w-full rounded-xl border bg-white px-4 pr-12 text-sm text-movenet-text shadow-sm placeholder:text-slate-400 focus:border-movenet-emerald focus:outline-none"
+                id="password"
+                name="password"
+                placeholder="Enter your password"
+                required
+                type={isPasswordVisible ? "text" : "password"}
               />
-              <p className="text-sm text-movenet-mint/90">
-                Secure authentication protects every session.
-              </p>
+              <button
+                aria-label={isPasswordVisible ? "Hide password" : "Show password"}
+                className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-xl text-movenet-muted hover:text-movenet-forest"
+                onClick={() => setIsPasswordVisible((value) => !value)}
+                type="button"
+              >
+                {isPasswordVisible ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
+              </button>
             </div>
           </div>
-        </aside>
 
-        <section className="flex items-center px-6 py-12 sm:px-10 lg:px-16">
-          <div className="mx-auto w-full max-w-md">
-            <h2 className="text-3xl font-bold tracking-tight text-movenet-text">
-              Continue to MoveNet
-            </h2>
-
-            <p className="movenet-label mt-3 text-movenet-emerald">Sign in</p>
-
-            <p className="mt-3 text-sm leading-6 text-movenet-muted">
-              Sign in with the work email and password you used to create your
-              MoveNet account.
+          {formMessage ? (
+            <p
+              aria-live="polite"
+              className="flex items-start gap-2 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm leading-6 text-orange-900"
+              role="status"
+            >
+              <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+              {formMessage}
             </p>
+          ) : null}
 
-            <form className="mt-9 space-y-5" onSubmit={handleSubmit}>
-              <div>
-                <label
-                  className="mb-2 block text-sm font-semibold text-movenet-text"
-                  htmlFor="email"
-                >
-                  Work email
-                </label>
-                <input
-                  autoComplete="email"
-                  className="w-full rounded-xl border border-movenet-border bg-white px-4 py-3 text-sm text-movenet-text shadow-sm transition placeholder:text-movenet-muted/70 focus:border-movenet-emerald focus:outline-none"
-                  id="email"
-                  name="email"
-                  placeholder="you@company.com"
-                  required
-                  type="email"
-                />
-              </div>
+          <button
+            className="flex min-h-13 w-full items-center justify-center gap-2 rounded-xl bg-movenet-emerald px-5 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(241,90,36,0.22)] hover:bg-[#d94a17] disabled:opacity-60"
+            disabled={isSessionLoading || isSubmitting}
+            type="submit"
+          >
+            {isSubmitting ? "Signing in…" : "Continue"}
+            <ArrowRight aria-hidden="true" className="size-4" />
+          </button>
+        </form>
 
-              <div>
-                <label
-                  className="mb-2 block text-sm font-semibold text-movenet-text"
-                  htmlFor="password"
-                >
-                  Password
-                </label>
-
-                <div className="relative">
-                  <input
-                    autoComplete="current-password"
-                    className="w-full rounded-xl border border-movenet-border bg-white px-4 py-3 pr-12 text-sm text-movenet-text shadow-sm transition placeholder:text-movenet-muted/70 focus:border-movenet-emerald focus:outline-none"
-                    id="password"
-                    name="password"
-                    placeholder="Enter your password"
-                    required
-                    type={isPasswordVisible ? "text" : "password"}
-                  />
-
-                  <button
-                    aria-label={
-                      isPasswordVisible ? "Hide password" : "Show password"
-                    }
-                    className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-xl text-movenet-muted transition hover:text-movenet-forest"
-                    onClick={() =>
-                      setIsPasswordVisible((currentValue) => !currentValue)
-                    }
-                    type="button"
-                  >
-                    {isPasswordVisible ? (
-                      <EyeOff aria-hidden="true" className="size-5" />
-                    ) : (
-                      <Eye aria-hidden="true" className="size-5" />
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              {formMessage ? (
-                <p
-                  aria-live="assertive"
-                  className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-800"
-                  role="alert"
-                >
-                  {formMessage}
-                </p>
-              ) : null}
-
-              <Button
-                className="w-full"
-                disabled={isSessionLoading || isSubmitting}
-                type="submit"
-              >
-                {isSubmitting ? "Signing in…" : "Sign in to MoveNet"}
-                <ArrowRight aria-hidden="true" className="size-4" />
-              </Button>
-            </form>
-
-            <p className="mt-7 text-center text-sm text-movenet-muted">
-              New to MoveNet?{" "}
-              <Link
-                className="font-bold text-movenet-emerald transition hover:text-movenet-forest"
-                to="/register"
-              >
-                Create an account
-              </Link>
-            </p>
-
-            <p className="mt-8 rounded-xl bg-white px-4 py-3 text-center text-xs leading-5 text-movenet-muted shadow-sm">
-              Passwords are protected with Argon2id. Your session uses a
-              short-lived access token and a secure HttpOnly refresh cookie.
-            </p>
+        <div className="my-7 h-px bg-movenet-border" />
+        <div className="flex items-end justify-between gap-4">
+          <div>
+            <h3 className="text-lg font-extrabold text-movenet-forest">New to MoveNet?</h3>
+            <p className="mt-1 text-sm text-movenet-muted">Choose how you will use the platform.</p>
           </div>
-        </section>
-      </main>
-    </div>
+          <Link className="text-sm font-bold text-movenet-emerald hover:text-[#d94a17]" to="/register">
+            Create account
+          </Link>
+        </div>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <Link className="rounded-xl border border-movenet-border bg-white p-4 hover:border-movenet-emerald hover:bg-movenet-mint" state={{ role: "shipper" }} to="/register">
+            <Box aria-hidden="true" className="size-5 text-movenet-emerald" />
+            <span className="mt-3 block text-sm font-extrabold text-movenet-text">I’m a Shipper</span>
+            <span className="mt-1 block text-xs text-movenet-muted">I need to move goods</span>
+          </Link>
+          <Link className="rounded-xl border border-movenet-border bg-white p-4 hover:border-movenet-emerald hover:bg-movenet-mint" state={{ role: "agency" }} to="/register">
+            <Truck aria-hidden="true" className="size-5 text-movenet-emerald" />
+            <span className="mt-3 block text-sm font-extrabold text-movenet-text">I’m a Carrier</span>
+            <span className="mt-1 block text-xs text-movenet-muted">I transport loads</span>
+          </Link>
+        </div>
+      </div>
+    </AuthScaffold>
   );
 };
+

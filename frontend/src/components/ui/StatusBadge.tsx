@@ -13,7 +13,7 @@ const variantStyles: Record<
 > = {
   success: {
     icon: CheckCircle2,
-    className: "bg-movenet-mint text-movenet-forest"
+    className: "bg-movenet-success-soft text-movenet-success"
   },
   info: {
     icon: Info,

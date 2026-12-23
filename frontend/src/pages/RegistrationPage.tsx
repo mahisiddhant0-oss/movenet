@@ -7,6 +7,7 @@ import { AuthScaffold } from "../components/auth/AuthScaffold";
 import { OAuthButtons } from "../components/auth/OAuthButtons";
 import { dashboardPathForRole, type AccountRole } from "../features/auth/types";
 import { getApiErrorMessage } from "../lib/api";
+import { apiBaseUrl } from "../lib/api";
 
 type RegistrationLocationState = { role?: AccountRole };
 
@@ -25,10 +26,7 @@ export const RegistrationPage = () => {
   }
 
   const showOAuthNotice = (provider: "google" | "microsoft") => {
-    const label = provider === "google" ? "Google" : "Microsoft";
-    setFormMessage(
-      `${label} OAuth is shown as part of Fragment 1. Account linking will be connected when its backend flow is implemented.`
-    );
+    window.location.assign(`${apiBaseUrl}/auth/oauth/${provider}?role=${accountType}`);
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -67,10 +65,7 @@ export const RegistrationPage = () => {
         password,
         role: accountType
       });
-      navigate("/onboarding/phone", {
-        replace: true,
-        state: { phone: phone.trim() }
-      });
+      navigate("/onboarding/email", { replace: true });
     } catch (error) {
       setFormMessage(
         getApiErrorMessage(error, "We could not create your account. Please try again.")
@@ -98,7 +93,7 @@ export const RegistrationPage = () => {
         </div>
 
         <div className="mt-7">
-          <OAuthButtons onUnavailable={showOAuthNotice} />
+          <OAuthButtons includeMicrosoft={false} onUnavailable={showOAuthNotice} />
         </div>
 
         <div className="my-6 flex items-center gap-4 text-xs font-semibold text-movenet-muted">

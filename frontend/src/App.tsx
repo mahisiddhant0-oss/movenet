@@ -1,7 +1,6 @@
 import {
   ArrowRight,
   CheckCircle2,
-  MapPin,
   Route as RouteIcon,
   ShieldCheck,
   Truck
@@ -12,6 +11,7 @@ import { ProtectedRoute } from "./features/auth/ProtectedRoute";
 import { DashboardPreviewPage } from "./pages/DashboardPreviewPage";
 import { MarketingFooter } from "./components/layout/MarketingFooter";
 import { MarketingHeader } from "./components/layout/MarketingHeader";
+import { MoveNetTruckLoop } from "./components/marketing/MoveNetTruckLoop";
 import { Button } from "./components/ui/Button";
 import { LoginPage } from "./pages/LoginPage";
 import { MarketingPage } from "./pages/MarketingPage";
@@ -20,11 +20,15 @@ import { PhoneOnboardingPage } from "./pages/PhoneOnboardingPage";
 import { LoadBoardPage } from "./pages/LoadBoardPage";
 import { CreateShipmentPage } from "./pages/CreateShipmentPage";
 import { ShipperShipmentsPage } from "./pages/ShipperShipmentsPage";
+import { ShipperBidsPage } from "./pages/ShipperBidsPage";
 import { AgencyFleetPage } from "./pages/AgencyFleetPage";
 import { AgencyDriversPage } from "./pages/AgencyDriversPage";
 import { AgencyBidsPage } from "./pages/AgencyBidsPage";
+import { AgencyAvailableTrucksPage } from "./pages/AgencyAvailableTrucksPage";
+import { AgencyAcceptedJobsPage } from "./pages/AgencyAcceptedJobsPage";
 import { MessagesPage } from "./pages/MessagesPage";
 import { WorkspaceProfilePage } from "./pages/WorkspaceProfilePage";
+import { OAuthCallbackPage } from "./pages/OAuthCallbackPage";
 
 const platformPrinciples = [
   {
@@ -175,79 +179,9 @@ const LandingPage = () => {
 
             <aside
               aria-label="MoveNet matching concept"
-              className="border-2 border-movenet-forest bg-white p-6 sm:p-8"
+              className="border-2 border-movenet-forest bg-white p-3 sm:p-4"
             >
-              <div className="flex items-center justify-between gap-4">
-                <div>
-                  <h2 className="text-xl font-bold text-movenet-forest">
-                    A clearer return journey
-                  </h2>
-                  <p className="movenet-label mt-2 text-movenet-emerald">Journey intelligence</p>
-                </div>
-
-                <span className="rounded-full bg-movenet-mint px-3 py-1.5 text-xs font-bold text-movenet-forest">
-                  In development
-                </span>
-              </div>
-
-              <div className="mt-7 border border-movenet-border bg-movenet-surface p-5">
-                <div className="flex items-center gap-3">
-                  <span className="flex size-10 items-center justify-center rounded-xl bg-white text-movenet-emerald shadow-sm">
-                    <MapPin aria-hidden="true" className="size-5" />
-                  </span>
-                  <div>
-                    <p className="text-sm font-bold text-movenet-text">
-                      Delivery completed
-                    </p>
-                    <p className="text-xs text-movenet-muted">
-                      A truck begins its planned return journey.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="my-4 ml-5 h-7 border-l border-dashed border-movenet-emerald" />
-
-                <div className="flex items-center gap-3">
-                  <span className="flex size-10 items-center justify-center rounded-xl bg-movenet-forest text-white shadow-sm">
-                    <RouteIcon aria-hidden="true" className="size-5" />
-                  </span>
-                  <div>
-                    <p className="text-sm font-bold text-movenet-text">
-                      Compatible opportunity
-                    </p>
-                    <p className="text-xs text-movenet-muted">
-                      Future matching will consider route, timing, and capacity.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="my-4 ml-5 h-7 border-l border-dashed border-movenet-emerald" />
-
-                <div className="flex items-center gap-3">
-                  <span className="flex size-10 items-center justify-center rounded-xl bg-movenet-mint text-movenet-emerald shadow-sm">
-                    <Truck aria-hidden="true" className="size-5" />
-                  </span>
-                  <div>
-                    <p className="text-sm font-bold text-movenet-text">
-                      Better use of capacity
-                    </p>
-                    <p className="text-xs text-movenet-muted">
-                      The product goal: fewer empty return miles.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-6 flex items-start gap-3 border-t-2 border-movenet-emerald bg-white pt-4">
-                <CheckCircle2
-                  aria-hidden="true"
-                  className="mt-0.5 size-5 shrink-0 text-movenet-emerald"
-                />
-                <p className="text-sm leading-6 text-movenet-muted">
-                  MoveNet will prioritize transparent explanations over
-                  black-box recommendations.
-                </p>
-              </div>
+              <MoveNetTruckLoop />
             </aside>
           </div>
         </section>
@@ -384,8 +318,9 @@ const App = () => {
         <Route element={<MarketingPage kind="about" />} path="/about" />
         <Route element={<LoginPage />} path="/login" />
         <Route element={<RegistrationPage />} path="/register" />
+        <Route element={<OAuthCallbackPage />} path="/auth/oauth/callback" />
         <Route element={<ProtectedRoute />}>
-          <Route element={<PhoneOnboardingPage />} path="/onboarding/phone" />
+          <Route element={<PhoneOnboardingPage />} path="/onboarding/email" />
         </Route>
         <Route element={<ProtectedRoute allowedRoles={["SHIPPER"]} />}>
           <Route
@@ -403,6 +338,10 @@ const App = () => {
           <Route
             element={<ShipperShipmentsPage />}
             path="/dashboard/shipper/shipments"
+          />
+          <Route
+            element={<ShipperBidsPage />}
+            path="/dashboard/shipper/bids"
           />
           <Route
             element={<MessagesPage role="shipper" />}
@@ -431,8 +370,16 @@ const App = () => {
             path="/dashboard/agency/drivers"
           />
           <Route
+            element={<AgencyAvailableTrucksPage />}
+            path="/dashboard/agency/available-trucks"
+          />
+          <Route
             element={<AgencyBidsPage />}
             path="/dashboard/agency/bids"
+          />
+          <Route
+            element={<AgencyAcceptedJobsPage />}
+            path="/dashboard/agency/accepted-jobs"
           />
           <Route
             element={<MessagesPage role="agency" />}

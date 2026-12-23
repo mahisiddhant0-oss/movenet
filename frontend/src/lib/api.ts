@@ -12,7 +12,7 @@ type ApiFailure = {
   success: false;
 };
 
-const apiBaseUrl = (() => {
+export const apiBaseUrl = (() => {
   const configuredUrl = import.meta.env.VITE_API_BASE_URL;
 
   if (configuredUrl) {

@@ -40,6 +40,18 @@ const environmentSchema = z.object({
   AUTH_COOKIE_SECURE: z.enum(["true", "false"]).optional(),
   JWT_ISSUER: z.string().trim().min(1).default("movenet-api"),
   JWT_AUDIENCE: z.string().trim().min(1).default("movenet-web"),
+  GOOGLE_OAUTH_CLIENT_ID: z.string().trim().min(1).optional(),
+  GOOGLE_OAUTH_CLIENT_SECRET: z.string().trim().min(1).optional(),
+  GOOGLE_OAUTH_REDIRECT_URI: z.url().optional(),
+  // Backward-compatible local names used before the OAuth flow was added.
+  GOOGLE_CLIENT_ID: z.string().trim().min(1).optional(),
+  GOOGLE_CLIENT_SECRET: z.string().trim().min(1).optional(),
+  MICROSOFT_OAUTH_CLIENT_ID: z.string().trim().min(1).optional(),
+  MICROSOFT_OAUTH_CLIENT_SECRET: z.string().trim().min(1).optional(),
+  MICROSOFT_OAUTH_REDIRECT_URI: z.url().optional(),
+  BREVO_API_KEY: z.string().trim().min(1).optional(),
+  BREVO_SENDER_EMAIL: z.email().optional(),
+  BREVO_SENDER_NAME: z.string().trim().min(1).max(100).optional(),
   MAPS_PROVIDER: z.enum(["mock", "google"]).default("mock"),
   GOOGLE_MAPS_API_KEY: z.string().trim().min(1).optional(),
   ROUTING_CACHE_TTL_SECONDS: z.coerce.number().int().min(60).max(86_400).default(900),
@@ -96,6 +108,10 @@ if (matchingWeightTotal <= 0) {
 
 export const env = {
   ...configuredEnvironment,
+  GOOGLE_OAUTH_CLIENT_ID:
+    configuredEnvironment.GOOGLE_OAUTH_CLIENT_ID ?? configuredEnvironment.GOOGLE_CLIENT_ID,
+  GOOGLE_OAUTH_CLIENT_SECRET:
+    configuredEnvironment.GOOGLE_OAUTH_CLIENT_SECRET ?? configuredEnvironment.GOOGLE_CLIENT_SECRET,
   AUTH_COOKIE_SECURE: authCookieSecure,
   MATCHING_WEIGHT_TOTAL: matchingWeightTotal
 };

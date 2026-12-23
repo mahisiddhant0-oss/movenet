@@ -39,5 +39,18 @@ export const loadRepository = {
   } }),
   findByIdAndShipperId: (id: string, shipperUserId: string): Promise<Load | null> => prisma.load.findFirst({ where: { id, shipperUserId } }),
   findPageByShipperId: async (shipperUserId: string, input: ListLoadInput) => { const where = { shipperUserId, ...(input.status === undefined ? {} : { status: input.status }) }; const [loads, total] = await prisma.$transaction([prisma.load.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "asc" }], skip: (input.page - 1) * input.pageSize, take: input.pageSize }), prisma.load.count({ where })]); return { loads, total }; },
+  findOpenMarketplacePage: async (input: ListLoadInput) => {
+    const where = { status: "OPEN" as const };
+    const [loads, total] = await prisma.$transaction([
+      prisma.load.findMany({
+        where,
+        orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+        skip: (input.page - 1) * input.pageSize,
+        take: input.pageSize
+      }),
+      prisma.load.count({ where })
+    ]);
+    return { loads, total };
+  },
   update: (load: Load, input: UpdateLoadInput): Promise<Load> => prisma.load.update({ where: { id: load.id }, data: dataFor(input) })
 };

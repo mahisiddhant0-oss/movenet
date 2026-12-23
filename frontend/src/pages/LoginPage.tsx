@@ -7,6 +7,7 @@ import { AuthScaffold } from "../components/auth/AuthScaffold";
 import { OAuthButtons } from "../components/auth/OAuthButtons";
 import { dashboardPathForRole } from "../features/auth/types";
 import { getApiErrorMessage } from "../lib/api";
+import { apiBaseUrl } from "../lib/api";
 
 type LoginLocationState = { from?: unknown };
 
@@ -37,10 +38,7 @@ export const LoginPage = () => {
   }
 
   const showOAuthNotice = (provider: "google" | "microsoft") => {
-    const label = provider === "google" ? "Google" : "Microsoft";
-    setFormMessage(
-      `${label} OAuth is prepared in the interface. The secure backend connection will be added during the authentication integration phase.`
-    );
+    window.location.assign(`${apiBaseUrl}/auth/oauth/${provider}`);
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {

@@ -155,4 +155,92 @@
     background: linear-gradient(90deg, transparent, #f15a24 14%, #f15a24 86%, transparent);
     filter: drop-shadow(0 0 10px rgb(241 90 36 / 0.35));
   }
+
+  .movenet-truck-scene {
+    overflow: hidden;
+    border-radius: 0.75rem;
+    background: #fff7f2;
+  }
+
+  .movenet-truck-scene__heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.1rem 1.15rem 0.8rem;
+  }
+
+  .movenet-truck-scene__heading h2 {
+    margin: 0.15rem 0 0;
+    color: var(--color-movenet-forest);
+    font-size: clamp(1.1rem, 2.5vw, 1.45rem);
+    font-weight: 800;
+    letter-spacing: -0.035em;
+  }
+
+  .movenet-truck-scene__eyebrow {
+    margin: 0;
+    color: var(--color-movenet-emerald);
+    font-size: 0.66rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .movenet-truck-scene__status {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.4rem;
+    border: 1px solid rgb(22 138 85 / 0.22);
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.75);
+    color: #168a55;
+    font-size: 0.7rem;
+    font-weight: 750;
+    padding: 0.38rem 0.62rem;
+  }
+
+  .movenet-truck-scene__status i {
+    width: 0.42rem;
+    height: 0.42rem;
+    border-radius: 50%;
+    background: #168a55;
+    box-shadow: 0 0 0 0 rgb(22 138 85 / 0.42);
+    animation: movenet-status-pulse 2.2s infinite;
+  }
+
+  .movenet-truck-scene__svg { display: block; width: 100%; height: auto; }
+
+  .movenet-truck-scene__truck { animation: movenet-truck-drive 8s linear infinite; }
+  .movenet-truck-scene__wheel { animation: movenet-wheel-spin .38s linear infinite; transform-box: fill-box; transform-origin: center; }
+  .movenet-truck-scene__road-dashes { animation: movenet-road-scroll 1s linear infinite; }
+  .movenet-truck-scene__pickup { animation: movenet-marker-fade 7.5s ease-in-out infinite; transform-origin: center; }
+  .movenet-truck-scene__delivery { animation: movenet-delivery-pulse 7.5s ease-in-out infinite; transform-origin: 552px 211px; }
+
+  .movenet-truck-scene__caption {
+    margin: 0;
+    padding: 0.8rem 1.15rem 1.05rem;
+    background: #101827;
+    color: #fff0e8;
+    font-size: 0.78rem;
+    line-height: 1.45;
+  }
+
+  @keyframes movenet-truck-drive {
+    0% { transform: translateX(-390px); opacity: 0; }
+    5% { opacity: 1; }
+    88% { opacity: 1; }
+    94%, 100% { transform: translateX(430px); opacity: 0; }
+  }
+
+  @keyframes movenet-wheel-spin { to { rotate: 360deg; } }
+  @keyframes movenet-road-scroll { to { stroke-dashoffset: -56px; } }
+  @keyframes movenet-marker-fade { 0%, 24% { opacity: 1; } 38%, 100% { opacity: .44; } }
+  @keyframes movenet-delivery-pulse { 0%, 70% { transform: scale(1); } 78% { transform: scale(1.16); } 88%, 100% { transform: scale(1); } }
+  @keyframes movenet-status-pulse { 70% { box-shadow: 0 0 0 7px rgb(22 138 85 / 0); } 100% { box-shadow: 0 0 0 0 rgb(22 138 85 / 0); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .movenet-truck-scene *, .movenet-truck-scene *::before, .movenet-truck-scene *::after { animation: none !important; }
+  }
 }

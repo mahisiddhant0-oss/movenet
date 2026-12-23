@@ -1,4 +1,4 @@
-export type ShipmentStatus = "OPEN" | "BIDDING" | "CARRIER_SELECTED" | "WITHDRAWN";
+export type ShipmentStatus = "OPEN" | "BIDDING" | "CARRIER_SELECTED" | "WITHDRAWN" | "CANCELLED";
 export type BidStatus = "PENDING" | "SHORTLISTED" | "ACCEPTED" | "REJECTED";
 
 export type MarketplaceShipment = {
@@ -31,13 +31,16 @@ export type MarketplaceBid = {
   driverName: string;
   estimatedDelivery: string;
   experienceYears: number;
+  message: string;
   pickupTime: string;
   rating: number;
   registrationNumber: string;
   shipmentId: string;
   status: BidStatus;
+  submittedAt: string;
   truckCapacityKg: number;
   truckType: string;
+  vehicleAvailability: string;
   verified: boolean;
 };
 
@@ -47,7 +50,7 @@ export type FleetTruck = {
   id: string;
   model: string;
   registrationNumber: string;
-  status: "AVAILABLE" | "ASSIGNED" | "UNAVAILABLE";
+  status: "AVAILABLE" | "ASSIGNED" | "IN_TRANSIT" | "UNAVAILABLE" | "RETIRED";
   type: string;
   year: number;
 };
@@ -140,13 +143,16 @@ export const marketplaceBids: MarketplaceBid[] = [
     driverName: "Rakesh Kumar",
     estimatedDelivery: "22 Dec, 7:30 PM",
     experienceYears: 8,
+    message: "Closed-body truck is available with a trained driver. We can coordinate loading assistance before arrival.",
     pickupTime: "22 Dec, 10:00 AM",
     rating: 4.8,
     registrationNumber: "HR55AK2184",
     shipmentId: "MN-78456",
     status: "PENDING",
+    submittedAt: "Today, 9:42 AM",
     truckCapacityKg: 5000,
     truckType: "Closed-body truck",
+    vehicleAvailability: "Available for your pickup window",
     verified: true
   },
   {
@@ -157,13 +163,16 @@ export const marketplaceBids: MarketplaceBid[] = [
     driverName: "Imran Khan",
     estimatedDelivery: "22 Dec, 6:45 PM",
     experienceYears: 6,
+    message: "Container truck is ready in Delhi from 8:30 AM. We have handled similar machinery loads regularly.",
     pickupTime: "22 Dec, 9:30 AM",
     rating: 4.6,
     registrationNumber: "RJ14GF9012",
     shipmentId: "MN-78456",
     status: "PENDING",
+    submittedAt: "Today, 9:16 AM",
     truckCapacityKg: 3500,
     truckType: "Container truck",
+    vehicleAvailability: "Available for your pickup window",
     verified: true
   },
   {
@@ -174,13 +183,16 @@ export const marketplaceBids: MarketplaceBid[] = [
     driverName: "Vikram Rawat",
     estimatedDelivery: "22 Dec, 8:30 PM",
     experienceYears: 3,
+    message: "Open-body vehicle can report by 11 AM. Please confirm whether weather cover is needed.",
     pickupTime: "22 Dec, 11:00 AM",
     rating: 4.2,
     registrationNumber: "DL01LM4417",
     shipmentId: "MN-78456",
     status: "PENDING",
+    submittedAt: "Today, 8:51 AM",
     truckCapacityKg: 2500,
     truckType: "Open-body truck",
+    vehicleAvailability: "Available from 11:00 AM",
     verified: false
   },
   {
@@ -191,13 +203,16 @@ export const marketplaceBids: MarketplaceBid[] = [
     driverName: "Manoj Negi",
     estimatedDelivery: "23 Dec, 5:00 PM",
     experienceYears: 7,
+    message: "A covered truck with food-grade lining is available and the team can confirm delivery updates by phone.",
     pickupTime: "23 Dec, 8:00 AM",
     rating: 4.7,
     registrationNumber: "UK07CB6120",
     shipmentId: "MN-78457",
     status: "PENDING",
+    submittedAt: "Yesterday, 6:28 PM",
     truckCapacityKg: 4000,
     truckType: "Closed-body truck",
+    vehicleAvailability: "Available for your pickup window",
     verified: true
   }
 ];

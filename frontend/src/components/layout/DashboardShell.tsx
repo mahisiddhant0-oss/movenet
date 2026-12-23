@@ -1,7 +1,6 @@
 import {
   Bell,
   ClipboardList,
-  LayoutDashboard,
   LogOut,
   Menu,
   MessageCircle,
@@ -45,7 +44,7 @@ const WorkspaceNavigation = ({ items, onNavigate }: WorkspaceNavigationProps) =>
 
   return (
     <nav aria-label="Workspace navigation" className="space-y-1.5">
-      {items.map(({ to }) => (
+      {items.map(({ icon: Icon, label, to }) => (
         <NavLink
           className={({ isActive }) =>
             `flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-bold ${
@@ -59,8 +58,8 @@ const WorkspaceNavigation = ({ items, onNavigate }: WorkspaceNavigationProps) =>
           onClick={onNavigate}
           to={to}
         >
-          <LayoutDashboard aria-hidden="true" className="size-5" />
-          Overview
+          <Icon aria-hidden="true" className="size-5" />
+          {label}
         </NavLink>
       ))}
 
@@ -100,10 +99,15 @@ const WorkspaceNavigation = ({ items, onNavigate }: WorkspaceNavigationProps) =>
         <>
           <WorkspaceLink Icon={Truck} label="My Fleet" onNavigate={onNavigate} to={`${workspacePath}/fleet`} />
           <WorkspaceLink Icon={UsersRound} label="Drivers" onNavigate={onNavigate} to={`${workspacePath}/drivers`} />
+          <WorkspaceLink Icon={Truck} label="Available Trucks" onNavigate={onNavigate} to={`${workspacePath}/available-trucks`} />
           <WorkspaceLink Icon={Gavel} label="My Bids" onNavigate={onNavigate} to={`${workspacePath}/bids`} />
+          <WorkspaceLink Icon={Gavel} label="Accepted Jobs" onNavigate={onNavigate} to={`${workspacePath}/accepted-jobs`} />
         </>
       ) : (
-        <WorkspaceLink Icon={PackageCheck} label="My Shipments" onNavigate={onNavigate} to={`${workspacePath}/shipments`} />
+        <>
+          <WorkspaceLink Icon={PackageCheck} label="My Shipments" onNavigate={onNavigate} to={`${workspacePath}/shipments`} />
+          <WorkspaceLink Icon={Gavel} label="Received Bids" onNavigate={onNavigate} to={`${workspacePath}/bids`} />
+        </>
       )}
 
       <WorkspaceLink Icon={MessageCircle} label="Messages" onNavigate={onNavigate} to={`${workspacePath}/messages`} />

@@ -32,6 +32,18 @@ export const listLoads = async (shipperUserId: string, input: ListLoadInput): Pr
   const { loads, total } = await loadRepository.findPageByShipperId(shipperUserId, input);
   return { loads: loads.map(toLoadSummary), pagination: { page: input.page, pageSize: input.pageSize, total, totalPages: Math.ceil(total / input.pageSize) } };
 };
+export const listOpenMarketplaceLoads = async (input: ListLoadInput): Promise<LoadList> => {
+  const { loads, total } = await loadRepository.findOpenMarketplacePage(input);
+  return {
+    loads: loads.map(toLoadSummary),
+    pagination: {
+      page: input.page,
+      pageSize: input.pageSize,
+      total,
+      totalPages: Math.ceil(total / input.pageSize)
+    }
+  };
+};
 export const updateLoad = async (shipperUserId: string, loadId: string, input: UpdateLoadInput): Promise<LoadSummary> => {
   const load = await loadRepository.findByIdAndShipperId(loadId, shipperUserId);
   if (!load) throw notFound();

@@ -4,6 +4,7 @@ export type AccountRole = "agency" | "shipper";
 
 export type AuthUser = {
   email: string;
+  emailVerified: boolean;
   fullName: string;
   id: string;
   role: AuthRole;

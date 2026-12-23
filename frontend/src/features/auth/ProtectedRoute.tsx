@@ -30,6 +30,10 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps) => {
     return <Navigate replace state={{ from: intendedPath }} to="/login" />;
   }
 
+  if (!user.emailVerified && location.pathname !== "/onboarding/email") {
+    return <Navigate replace to="/onboarding/email" />;
+  }
+
   if (allowedRoles && !allowedRoles.includes(user.role)) {
     return <Navigate replace to={dashboardPathForRole(user.role)} />;
   }

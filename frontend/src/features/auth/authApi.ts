@@ -1,4 +1,5 @@
 import { apiRequest } from "../../lib/api";
+import { authenticatedApiRequest } from "../../lib/api";
 import type {
   AuthenticationResponse,
   AuthUser,
@@ -47,4 +48,14 @@ export const getCurrentUser = (accessToken: string): Promise<{ user: AuthUser }>
       Authorization: `Bearer ${accessToken}`
     },
     method: "GET"
+  });
+
+export const requestEmailVerification = (accessToken: string): Promise<{ cooldownSeconds: number; emailVerified: boolean }> =>
+  authenticatedApiRequest(accessToken, "/auth/email-verification/request", { method: "POST" });
+
+export const verifyEmailVerification = (accessToken: string, code: string): Promise<{ emailVerified: boolean }> =>
+  authenticatedApiRequest(accessToken, "/auth/email-verification/verify", {
+    body: JSON.stringify({ code }),
+    headers: { "Content-Type": "application/json" },
+    method: "POST"
   });

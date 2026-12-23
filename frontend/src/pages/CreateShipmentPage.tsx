@@ -35,15 +35,16 @@ import {
   type DashboardNavigationItem
 } from "../components/layout/DashboardShell";
 import { formatInr } from "../features/load-board/loadBoardData";
+import { createLoad } from "../features/marketplace/marketplaceApi";
 import {
   clearShipmentDraft,
-  draftToMarketplaceShipment,
   emptyShipmentDraft,
   loadShipmentDraft,
-  savePublishedShipment,
   saveShipmentDraft,
   type ShipmentDraft
 } from "../features/shipments/shipmentDraftStorage";
+import { loadShipperProfile } from "../features/shipments/shipperProfileStorage";
+import { getApiErrorMessage } from "../lib/api";
 
 type WizardStep = 1 | 2 | 3 | 4;
 type FieldErrors = Record<string, string>;
@@ -101,6 +102,21 @@ const SummaryRow = ({ label, value }: { label: string; value: string }) => (
 const formatDraftMoney = (value: string): string =>
   Number(value) > 0 ? formatInr(Number(value)) : "Not provided";
 
+const toWindowIso = (date: string, time: string, hoursAfter = 0): string => {
+  const value = new Date(`${date}T${time || "09:00"}:00`);
+  value.setHours(value.getHours() + hoursAfter);
+  return value.toISOString();
+};
+
+const cargoCategoryFor = (draft: ShipmentDraft): "general" | "perishable" | "liquid" | "hazardous" | "oversized" => {
+  const text = `${draft.loadType} ${draft.materialDescription}`.toLowerCase();
+  if (text.includes("refrigerated") || text.includes("food") || text.includes("perishable")) return "perishable";
+  if (text.includes("liquid") || text.includes("tanker")) return "liquid";
+  if (text.includes("hazard") || text.includes("chemical")) return "hazardous";
+  if (text.includes("oversized") || text.includes("machinery")) return "oversized";
+  return "general";
+};
+
 const validateStep = (step: WizardStep, draft: ShipmentDraft): FieldErrors => {
   const errors: FieldErrors = {};
 
@@ -118,6 +134,9 @@ const validateStep = (step: WizardStep, draft: ShipmentDraft): FieldErrors => {
     if (!draft.pickupTime) errors.pickupTime = "Select a pickup time.";
     if (draft.deliveryDate && draft.pickupDate && draft.deliveryDate < draft.pickupDate) {
       errors.deliveryDate = "Delivery cannot be before pickup.";
+    }
+    if (draft.additionalStops.some((stop) => !stop.trim())) {
+      errors.additionalStops = "Enter a location for each added stop or remove the empty stop.";
     }
   }
 
@@ -153,11 +172,17 @@ const validateStep = (step: WizardStep, draft: ShipmentDraft): FieldErrors => {
     ) {
       errors.pickupContact = "Provide both the pickup contact name and phone number.";
     }
+    if (draft.pickupContactPhone && draft.pickupContactPhone.replace(/\D/g, "").length < 10) {
+      errors.pickupContact = "Enter a valid pickup contact phone number.";
+    }
     if (
       (draft.dropoffContactName && !draft.dropoffContactPhone) ||
       (!draft.dropoffContactName && draft.dropoffContactPhone)
     ) {
       errors.dropoffContact = "Provide both the drop-off contact name and phone number.";
+    }
+    if (draft.dropoffContactPhone && draft.dropoffContactPhone.replace(/\D/g, "").length < 10) {
+      errors.dropoffContact = "Enter a valid drop-off contact phone number.";
     }
   }
 
@@ -165,12 +190,14 @@ const validateStep = (step: WizardStep, draft: ShipmentDraft): FieldErrors => {
 };
 
 export const CreateShipmentPage = () => {
-  const { user } = useAuth();
+  const { accessToken, user } = useAuth();
   const navigate = useNavigate();
   const restoredDraft = useMemo(() => loadShipmentDraft(), []);
+  const storedProfile = useMemo(() => loadShipperProfile(), []);
   const [draft, setDraft] = useState<ShipmentDraft>(() => ({
     ...(restoredDraft ?? emptyShipmentDraft),
-    officialEmail: restoredDraft?.officialEmail || user?.email || ""
+    officialEmail: restoredDraft?.officialEmail || storedProfile?.email || user?.email || "",
+    officialPhone: restoredDraft?.officialPhone || storedProfile?.phone || ""
   }));
   const [currentStep, setCurrentStep] = useState<WizardStep>(1);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -178,14 +205,30 @@ export const CreateShipmentPage = () => {
     restoredDraft ? "saved" : "saving"
   );
   const [publishedShipmentId, setPublishedShipmentId] = useState<string | null>(null);
+  const [publishError, setPublishError] = useState<string | null>(null);
+  const [isPublishing, setIsPublishing] = useState(false);
 
   useEffect(() => {
+    if (publishedShipmentId) return;
+
     setSaveState("saving");
     const timeout = window.setTimeout(() => {
       setSaveState(saveShipmentDraft(draft) ? "saved" : "failed");
     }, 450);
     return () => window.clearTimeout(timeout);
-  }, [draft]);
+  }, [draft, publishedShipmentId]);
+
+  // Session restoration can finish after this page initially renders. Only
+  // fill a blank field so a previously saved draft is never overwritten.
+  useEffect(() => {
+    if (!user?.email || draft.officialEmail) return;
+    setDraft((current) => ({ ...current, officialEmail: user.email }));
+  }, [draft.officialEmail, user?.email]);
+
+  useEffect(() => {
+    if (!storedProfile?.phone || draft.officialPhone) return;
+    setDraft((current) => ({ ...current, officialPhone: storedProfile.phone }));
+  }, [draft.officialPhone, storedProfile?.phone]);
 
   const updateField = <K extends keyof ShipmentDraft>(
     field: K,
@@ -196,6 +239,7 @@ export const CreateShipmentPage = () => {
       const next = { ...current };
       delete next[field];
       if (["length", "width", "height"].includes(String(field))) delete next.dimensions;
+      if (field === "additionalStops") delete next.additionalStops;
       return next;
     });
   };
@@ -243,7 +287,7 @@ export const CreateShipmentPage = () => {
     setSaveState(saveShipmentDraft(draft) ? "saved" : "failed");
   };
 
-  const publishShipment = (event: FormEvent<HTMLFormElement>) => {
+  const publishShipment = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const routeErrors = validateStep(1, draft);
     const cargoErrors = validateStep(2, draft);
@@ -255,16 +299,37 @@ export const CreateShipmentPage = () => {
       return;
     }
 
-    const shipment = draftToMarketplaceShipment(
-      draft,
-      user?.fullName ?? "MoveNet shipper"
-    );
-    if (!savePublishedShipment(shipment)) {
-      setSaveState("failed");
+    if (!accessToken) {
+      setPublishError("Your session has expired. Please sign in again before publishing.");
       return;
     }
-    clearShipmentDraft();
-    setPublishedShipmentId(shipment.id);
+
+    setIsPublishing(true);
+    setPublishError(null);
+    try {
+      const pickupStart = toWindowIso(draft.pickupDate, draft.pickupTime);
+      const deliveryDate = draft.deliveryDate || draft.pickupDate;
+      const deliveryStart = toWindowIso(deliveryDate, "18:00", draft.deliveryDate ? 0 : 24);
+      const result = await createLoad(accessToken, {
+        cargoCategory: cargoCategoryFor(draft),
+        cargoDescription: draft.materialDescription.trim(),
+        deliveryLabel: draft.dropoffLocation.trim(),
+        deliveryWindowEnd: toWindowIso(deliveryDate, "18:00", draft.deliveryDate ? 2 : 26),
+        deliveryWindowStart: deliveryStart,
+        pickupLabel: draft.pickupLocation.trim(),
+        pickupWindowEnd: toWindowIso(draft.pickupDate, draft.pickupTime, 2),
+        pickupWindowStart: pickupStart,
+        quotedBudgetPaise: Math.round(Number(draft.offeredPrice) * 100),
+        requiredCapacityKg: Math.round(Number(draft.weight) * (draft.weightUnit === "tonnes" ? 1000 : 1)),
+        title: `${draft.pickupLocation.trim()} to ${draft.dropoffLocation.trim()}`
+      });
+      clearShipmentDraft();
+      setPublishedShipmentId(result.load.id);
+    } catch (error) {
+      setPublishError(getApiErrorMessage(error, "We could not publish this shipment. Please try again."));
+    } finally {
+      setIsPublishing(false);
+    }
   };
 
   if (publishedShipmentId) {
@@ -274,10 +339,10 @@ export const CreateShipmentPage = () => {
           <span className="mx-auto flex size-16 items-center justify-center rounded-2xl bg-green-50 text-movenet-success">
             <CheckCircle2 className="size-8" />
           </span>
-          <p className="mt-6 text-xs font-extrabold uppercase tracking-[0.16em] text-movenet-success">Frontend preview completed</p>
+          <p className="mt-6 text-xs font-extrabold uppercase tracking-[0.16em] text-movenet-success">Shipment published</p>
           <h1 className="mt-3 text-3xl font-extrabold tracking-[-0.04em] text-movenet-forest">Your shipment is on the Load Board</h1>
           <p className="mt-3 text-sm leading-6 text-movenet-muted">
-            Shipment <strong>{publishedShipmentId}</strong> was stored only in this browser. No backend record or notification was created.
+            Shipment <strong>{publishedShipmentId}</strong> is now saved in MoveNet's database and visible to truck agencies on their Load Board.
           </p>
           <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
             <button className="min-h-12 rounded-xl bg-movenet-emerald px-5 text-sm font-extrabold text-white hover:bg-[#d94a17]" onClick={() => navigate("/dashboard/shipper/load-board")} type="button">View on Load Board</button>
@@ -342,6 +407,7 @@ export const CreateShipmentPage = () => {
               <div className="mt-7 border-t border-movenet-border pt-6">
                 <div className="flex items-center justify-between gap-4"><div><h3 className="text-sm font-extrabold text-movenet-text">Additional stops</h3><p className="mt-1 text-xs text-movenet-muted">Add up to four intermediate stops.</p></div><button className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-extrabold text-movenet-emerald hover:bg-movenet-mint disabled:opacity-50" disabled={draft.additionalStops.length >= 4} onClick={addStop} type="button"><Plus className="size-4" />Add stop</button></div>
                 <div className="mt-4 space-y-3">{draft.additionalStops.map((stop, index) => <div className="flex gap-2" key={`stop-${index}`}><div className="relative flex-1"><span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-extrabold text-movenet-muted">{index + 1}</span><input aria-label={`Additional stop ${index + 1}`} className={`${inputClass} pl-10`} onChange={(event) => updateStop(index, event.target.value)} placeholder="Enter intermediate stop" value={stop} /></div><button aria-label={`Remove stop ${index + 1}`} className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-red-100 text-red-700 hover:bg-red-50" onClick={() => removeStop(index)} type="button"><Trash2 className="size-4" /></button></div>)}</div>
+                {errors.additionalStops ? <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-red-700"><CircleAlert className="size-3.5" />{errors.additionalStops}</p> : null}
               </div>
             </div>
           ) : null}
@@ -395,8 +461,9 @@ export const CreateShipmentPage = () => {
                 <ReviewSection icon={<Box className="size-5" />} onEdit={() => setCurrentStep(2)} title="Cargo"><SummaryRow label="Load type" value={draft.loadType} /><SummaryRow label="Material" value={draft.materialDescription} /><SummaryRow label="Weight" value={`${draft.weight} ${draft.weightUnit}`} /><SummaryRow label="Dimensions" value={dimensions} /><SummaryRow label="Declared value" value={formatDraftMoney(draft.declaredValue)} /><SummaryRow label="Offered job price" value={formatDraftMoney(draft.offeredPrice)} /></ReviewSection>
                 <ReviewSection icon={<Phone className="size-5" />} onEdit={() => setCurrentStep(3)} title="Contact & requirements"><SummaryRow label="Official contact" value={`${draft.officialEmail} · ${draft.officialPhone}`} /><SummaryRow label="Pickup contact" value={[draft.pickupContactName, draft.pickupContactPhone].filter(Boolean).join(" · ")} /><SummaryRow label="Drop-off contact" value={[draft.dropoffContactName, draft.dropoffContactPhone].filter(Boolean).join(" · ")} /><SummaryRow label="Vehicle" value={draft.vehicleRequirement} /><SummaryRow label="Instructions" value={draft.specialRequests} /></ReviewSection>
               </div>
-              <label className="mt-6 flex cursor-pointer items-start gap-3 rounded-xl border border-movenet-border bg-movenet-surface p-4"><input className="mt-1 size-4 accent-[#f15a24]" required type="checkbox" /><span className="text-sm leading-6 text-movenet-muted">I confirm that the shipment information is accurate and understand that publishing currently creates only a frontend preview record.</span></label>
-              <button className="mt-6 flex min-h-13 w-full items-center justify-center gap-2 rounded-xl bg-movenet-emerald px-5 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(241,90,36,0.22)] hover:bg-[#d94a17]" type="submit"><PackageCheck className="size-5" />Publish shipment</button>
+              <label className="mt-6 flex cursor-pointer items-start gap-3 rounded-xl border border-movenet-border bg-movenet-surface p-4"><input className="mt-1 size-4 accent-[#f15a24]" required type="checkbox" /><span className="text-sm leading-6 text-movenet-muted">I confirm that the shipment information is accurate. Publishing will create a live database record visible to truck agencies.</span></label>
+              {publishError ? <p className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">{publishError}</p> : null}
+              <button className="mt-6 flex min-h-13 w-full items-center justify-center gap-2 rounded-xl bg-movenet-emerald px-5 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(241,90,36,0.22)] hover:bg-[#d94a17] disabled:cursor-not-allowed disabled:bg-slate-300" disabled={isPublishing} type="submit"><PackageCheck className="size-5" />{isPublishing ? "Publishing live shipment…" : "Publish shipment"}</button>
             </form>
           ) : null}
 

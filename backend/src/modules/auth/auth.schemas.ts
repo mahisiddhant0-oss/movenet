@@ -34,6 +34,10 @@ const loginSchema = z.object({
   password: z.string().min(1, "Enter your password.").max(128)
 });
 
+const emailVerificationSchema = z.object({
+  code: z.string().regex(/^\d{6}$/, "Enter the six-digit verification code.")
+});
+
 const parseWithSchema = <T>(schema: z.ZodType<T>, payload: unknown): T => {
   const result = schema.safeParse(payload);
 
@@ -68,3 +72,6 @@ export const parseLoginInput = (payload: unknown): LoginInput =>
 
 export const parseRegistrationInput = (payload: unknown): RegisterInput =>
   parseWithSchema(registrationSchema, payload);
+
+export const parseEmailVerificationInput = (payload: unknown): { code: string } =>
+  parseWithSchema(emailVerificationSchema, payload);

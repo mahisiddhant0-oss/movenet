@@ -28,17 +28,85 @@ import { Modal } from "../components/ui/Modal";
 import {
   agencyFleet,
   formatInr,
-  marketplaceBids,
-  marketplaceShipments,
   type BidStatus,
   type FleetTruck,
   type MarketplaceBid,
   type MarketplaceShipment
 } from "../features/load-board/loadBoardData";
-import { loadPublishedShipments } from "../features/shipments/shipmentDraftStorage";
+import {
+  createMarketplaceBid,
+  getMyMarketplaceBids,
+  getMarketplaceLoads,
+  getMyLoads,
+  getReceivedMarketplaceBids,
+  rejectMarketplaceBid,
+  type MarketplaceBidSummary,
+  type LoadSummary
+} from "../features/marketplace/marketplaceApi";
+import { useAuth } from "../app/providers/AuthProvider";
+import { getApiErrorMessage } from "../lib/api";
 
 type LoadBoardRole = "shipper" | "agency";
 type LoadBoardPageProps = { role: LoadBoardRole };
+
+const locationFromLabel = (label: string): { city: string; state: string } => {
+  const [city, ...state] = label.split(",").map((part) => part.trim());
+  return { city: city || label, state: state.join(", ") || "India" };
+};
+
+const formatLoadDate = (value: string): string => new Intl.DateTimeFormat("en-IN", {
+  day: "numeric", month: "short", year: "numeric"
+}).format(new Date(value));
+
+const postedAgo = (value: string): string => {
+  const minutes = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60_000));
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes} minutes ago`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 24 ? `${hours} hours ago` : `${Math.floor(hours / 24)} days ago`;
+};
+
+const marketplaceShipmentFromLoad = (load: LoadSummary): MarketplaceShipment => ({
+  bidCount: 0,
+  declaredValue: 0,
+  delivery: locationFromLabel(load.deliveryLabel),
+  deliveryDate: formatLoadDate(load.deliveryWindowStart),
+  dimensions: null,
+  distanceKm: 0,
+  estimatedDuration: "Route estimate pending",
+  id: load.id,
+  loadType: load.cargoCategory[0] + load.cargoCategory.slice(1).toLowerCase(),
+  material: load.cargoDescription,
+  offeredPrice: (load.quotedBudgetPaise ?? 0) / 100,
+  pickup: locationFromLabel(load.pickupLabel),
+  pickupDate: formatLoadDate(load.pickupWindowStart),
+  postedAgo: postedAgo(load.createdAt),
+  shipperName: "MoveNet shipper",
+  specialRequirements: [],
+  status: load.status === "BOOKED" ? "CARRIER_SELECTED" : load.status === "CANCELLED" ? "WITHDRAWN" : "OPEN",
+  weightKg: load.requiredCapacityKg
+});
+
+const marketplaceBidFromApi = (bid: MarketplaceBidSummary): MarketplaceBid => ({
+  agencyName: bid.agencyName,
+  amount: bid.proposedPricePaise / 100,
+  bidId: bid.id,
+  completedJobs: 0,
+  driverName: bid.driverName,
+  estimatedDelivery: formatLoadDate(bid.estimatedDeliveryAt),
+  experienceYears: 0,
+  message: bid.message,
+  pickupTime: formatLoadDate(bid.proposedPickupAt),
+  rating: 0,
+  registrationNumber: bid.truckRegistration,
+  shipmentId: bid.loadId,
+  status: bid.status === "ACCEPTED" ? "ACCEPTED" : bid.status === "REJECTED" ? "REJECTED" : bid.status === "WITHDRAWN" ? "REJECTED" : "PENDING",
+  submittedAt: postedAgo(bid.createdAt),
+  truckCapacityKg: 0,
+  truckType: bid.truckType,
+  vehicleAvailability: "Submitted for this shipment",
+  verified: false
+});
 
 const statusLabel = (
   shipment: MarketplaceShipment,
@@ -261,11 +329,11 @@ const BidCard = ({
 };
 
 export const LoadBoardPage = ({ role }: LoadBoardPageProps) => {
-  const locallyPublishedShipments = useMemo(() => loadPublishedShipments(), []);
-  const allShipments = useMemo(
-    () => [...locallyPublishedShipments, ...marketplaceShipments],
-    [locallyPublishedShipments]
-  );
+  const { accessToken } = useAuth();
+  const [allShipments, setAllShipments] = useState<MarketplaceShipment[]>([]);
+  const [databaseBids, setDatabaseBids] = useState<MarketplaceBid[]>([]);
+  const [isLoadingShipments, setIsLoadingShipments] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [pickupFilter, setPickupFilter] = useState("all");
   const [deliveryFilter, setDeliveryFilter] = useState("all");
@@ -273,19 +341,48 @@ export const LoadBoardPage = ({ role }: LoadBoardPageProps) => {
   const [pickupDateFilter, setPickupDateFilter] = useState("all");
   const [maxWeightFilter, setMaxWeightFilter] = useState("all");
   const [minPriceFilter, setMinPriceFilter] = useState("all");
-  const [selectedShipmentId, setSelectedShipmentId] = useState(allShipments[0]?.id ?? "");
+  const [selectedShipmentId, setSelectedShipmentId] = useState("");
   const [withdrawnIds, setWithdrawnIds] = useState<Set<string>>(new Set());
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
   const [submittedBidIds, setSubmittedBidIds] = useState<Set<string>>(new Set());
   const [bidStatuses, setBidStatuses] = useState<Record<string, BidStatus>>(
-    Object.fromEntries(marketplaceBids.map((bid) => [bid.bidId, bid.status]))
+    {}
   );
   const [isBidModalOpen, setIsBidModalOpen] = useState(false);
   const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false);
   const [selectedTruckId, setSelectedTruckId] = useState("");
   const [bidAmount, setBidAmount] = useState("");
+  const [proposedPickupTime, setProposedPickupTime] = useState("");
+  const [estimatedDeliveryTime, setEstimatedDeliveryTime] = useState("");
+  const [bidMessage, setBidMessage] = useState("");
   const [withdrawReason, setWithdrawReason] = useState("");
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!accessToken) return;
+    let active = true;
+    setIsLoadingShipments(true);
+    setLoadError(null);
+    const refresh = async (): Promise<void> => {
+      try {
+        const [loadsResult, bidsResult] = await Promise.all([
+          role === "agency" ? getMarketplaceLoads(accessToken) : getMyLoads(accessToken),
+          role === "agency" ? getMyMarketplaceBids(accessToken) : getReceivedMarketplaceBids(accessToken)
+        ]);
+        if (!active) return;
+        setAllShipments(loadsResult.loads.map(marketplaceShipmentFromLoad));
+        setDatabaseBids(bidsResult.bids.map(marketplaceBidFromApi));
+        setSubmittedBidIds(role === "agency" ? new Set(bidsResult.bids.filter((bid) => bid.status === "PENDING").map((bid) => bid.loadId)) : new Set());
+      } catch (error) {
+        if (active) setLoadError(getApiErrorMessage(error, "We could not load the live shipment board. Please try again."));
+      } finally {
+        if (active) setIsLoadingShipments(false);
+      }
+    };
+    void refresh();
+    const refreshInterval = window.setInterval(() => { void refresh(); }, 5_000);
+    return () => { active = false; window.clearInterval(refreshInterval); };
+  }, [accessToken, role]);
 
   const visibleShipments = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -311,13 +408,13 @@ export const LoadBoardPage = ({ role }: LoadBoardPageProps) => {
 
   const selectedShipment = allShipments.find((shipment) => shipment.id === selectedShipmentId) ?? visibleShipments[0] ?? null;
   const carrierSelectedShipmentIds = new Set(
-    marketplaceBids
+    databaseBids
       .filter((bid) => (bidStatuses[bid.bidId] ?? bid.status) === "ACCEPTED")
       .map((bid) => bid.shipmentId)
   );
   const shipmentBids = selectedShipment
-    ? marketplaceBids
-        .filter((bid) => bid.shipmentId === selectedShipment.id)
+    ? databaseBids
+        .filter((bid) => bid.shipmentId === selectedShipment.id && (bidStatuses[bid.bidId] ?? bid.status) !== "REJECTED")
         .map((bid) => ({ ...bid, status: bidStatuses[bid.bidId] ?? bid.status }))
     : [];
 
@@ -329,15 +426,34 @@ export const LoadBoardPage = ({ role }: LoadBoardPageProps) => {
     if (!selectedShipment || eligibleTrucks.length === 0) return;
     setSelectedTruckId(eligibleTrucks[0]?.id ?? "");
     setBidAmount(String(selectedShipment.offeredPrice));
+    setProposedPickupTime("");
+    setEstimatedDeliveryTime("");
+    setBidMessage("");
     setIsBidModalOpen(true);
   };
 
-  const submitBid = (event: FormEvent<HTMLFormElement>) => {
+  const submitBid = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!selectedShipment || !selectedTruckId || Number(bidAmount) <= 0) return;
-    setSubmittedBidIds((current) => new Set(current).add(selectedShipment.id));
-    setFeedbackMessage(`Frontend preview bid submitted for ${selectedShipment.id}. No backend record was created.`);
-    setIsBidModalOpen(false);
+    const selectedTruck = eligibleTrucks.find((truck) => truck.id === selectedTruckId);
+    if (!selectedShipment || !selectedTruck || !selectedTruck.driverName || Number(bidAmount) <= 0 || !proposedPickupTime || !estimatedDeliveryTime) return;
+    if (!accessToken) return;
+    try {
+      await createMarketplaceBid(accessToken, {
+        driverName: selectedTruck.driverName,
+        estimatedDeliveryAt: new Date(estimatedDeliveryTime).toISOString(),
+        loadId: selectedShipment.id,
+        message: bidMessage.trim(),
+        proposedPickupAt: new Date(proposedPickupTime).toISOString(),
+        proposedPricePaise: Math.round(Number(bidAmount) * 100),
+        truckRegistration: selectedTruck.registrationNumber,
+        truckType: selectedTruck.type
+      });
+      setSubmittedBidIds((current) => new Set(current).add(selectedShipment.id));
+      setFeedbackMessage(`Bid submitted for ${selectedShipment.id}. The shipper will see it automatically within five seconds.`);
+      setIsBidModalOpen(false);
+    } catch (error) {
+      setFeedbackMessage(getApiErrorMessage(error, "We could not submit this bid. Please try again."));
+    }
   };
 
   const withdrawShipment = (event: FormEvent<HTMLFormElement>) => {
@@ -349,23 +465,28 @@ export const LoadBoardPage = ({ role }: LoadBoardPageProps) => {
     setIsWithdrawModalOpen(false);
   };
 
-  const updateBidStatus = (bid: MarketplaceBid, status: BidStatus) => {
-    setBidStatuses((current) => {
-      const next = { ...current, [bid.bidId]: status };
-      if (status === "ACCEPTED") {
-        marketplaceBids
-          .filter((candidate) => candidate.shipmentId === bid.shipmentId && candidate.bidId !== bid.bidId)
-          .forEach((candidate) => {
-            next[candidate.bidId] = "REJECTED";
-          });
-      }
-      return next;
-    });
-    setFeedbackMessage(
-      status === "ACCEPTED"
-        ? `${bid.agencyName} selected in the frontend preview. Other bids were closed.`
-        : `Bid from ${bid.agencyName} marked ${status.toLowerCase()}.`
-    );
+  const updateBidStatus = async (bid: MarketplaceBid, status: BidStatus) => {
+    if (status !== "REJECTED" || !accessToken) {
+      setBidStatuses((current) => ({ ...current, [bid.bidId]: status }));
+      return;
+    }
+
+    // Hide immediately for a responsive UI, then persist the decision so the
+    // polling cycle cannot bring the bid back.
+    setBidStatuses((current) => ({ ...current, [bid.bidId]: "REJECTED" }));
+    setDatabaseBids((current) => current.filter((candidate) => candidate.bidId !== bid.bidId));
+    try {
+      await rejectMarketplaceBid(accessToken, bid.bidId);
+      setFeedbackMessage(`Bid from ${bid.agencyName} rejected. It will not appear again.`);
+    } catch (error) {
+      setDatabaseBids((current) => [...current, bid]);
+      setBidStatuses((current) => {
+        const next = { ...current };
+        delete next[bid.bidId];
+        return next;
+      });
+      setFeedbackMessage(getApiErrorMessage(error, "We could not reject this bid. Please try again."));
+    }
   };
 
   const clearFilters = () => {
@@ -434,15 +555,21 @@ export const LoadBoardPage = ({ role }: LoadBoardPageProps) => {
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-lg font-extrabold text-movenet-text">{visibleShipments.length} shipments found</p>
+          <p className="text-lg font-extrabold text-movenet-text">{isLoadingShipments ? "Loading shipments…" : `${visibleShipments.length} shipments found`}</p>
           <p className="mt-1 text-xs text-movenet-muted">
-            {role === "agency" ? "Available jobs matched against your mock fleet." : "Your published jobs and received bids."}
+            {role === "agency" ? "Live open jobs published by MoveNet shippers." : "Your live shipment records and received bids."}
           </p>
         </div>
-        <span className="rounded-full bg-movenet-mint px-3 py-1.5 text-xs font-bold text-movenet-emerald">Frontend mock data</span>
+        <span className="rounded-full bg-movenet-mint px-3 py-1.5 text-xs font-bold text-movenet-emerald">Live database</span>
       </div>
 
-      {visibleShipments.length === 0 ? (
+      {loadError ? (
+        <section className="mt-6 rounded-2xl border border-red-200 bg-red-50 px-6 py-10 text-center">
+          <CircleAlert className="mx-auto size-9 text-red-700" />
+          <h2 className="mt-4 text-lg font-extrabold text-red-900">Could not load shipments</h2>
+          <p className="mt-2 text-sm text-red-800">{loadError}</p>
+        </section>
+      ) : !isLoadingShipments && visibleShipments.length === 0 ? (
         <section className="mt-6 rounded-2xl border border-dashed border-movenet-border bg-white px-6 py-16 text-center">
           <PackageSearch className="mx-auto size-9 text-movenet-muted" />
           <h2 className="mt-4 text-lg font-extrabold text-movenet-text">No matching shipments</h2>
@@ -542,10 +669,15 @@ export const LoadBoardPage = ({ role }: LoadBoardPageProps) => {
                 {eligibleTrucks.map((truck: FleetTruck) => <option key={truck.id} value={truck.id}>{truck.registrationNumber} · {truck.type} · {truck.capacityKg.toLocaleString("en-IN")} kg · {truck.driverName}</option>)}
               </select>
             </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div><label className="mb-2 block font-bold text-movenet-text" htmlFor="proposedPickupTime">Proposed pickup time</label><input className="min-h-12 w-full rounded-xl border px-4 text-sm" id="proposedPickupTime" onChange={(event) => setProposedPickupTime(event.target.value)} required type="datetime-local" value={proposedPickupTime} /></div>
+              <div><label className="mb-2 block font-bold text-movenet-text" htmlFor="estimatedDeliveryTime">Estimated delivery time</label><input className="min-h-12 w-full rounded-xl border px-4 text-sm" id="estimatedDeliveryTime" min={proposedPickupTime || undefined} onChange={(event) => setEstimatedDeliveryTime(event.target.value)} required type="datetime-local" value={estimatedDeliveryTime} /></div>
+            </div>
             <div>
               <label className="mb-2 block font-bold text-movenet-text" htmlFor="bidMessage">Message to shipper <span className="font-normal text-movenet-muted">(optional)</span></label>
-              <textarea className="min-h-24 w-full rounded-xl border p-4 text-sm" id="bidMessage" placeholder="Add pickup availability or relevant information." />
+              <textarea className="min-h-24 w-full rounded-xl border p-4 text-sm" id="bidMessage" onChange={(event) => setBidMessage(event.target.value)} placeholder="Add pickup availability or relevant information." value={bidMessage} />
             </div>
+            {selectedTruckId ? <div className="rounded-xl bg-movenet-surface p-4 text-xs text-movenet-muted"><p className="font-extrabold text-movenet-text">Bid summary</p><p className="mt-2">{formatInr(Number(bidAmount) || 0)} · {eligibleTrucks.find((truck) => truck.id === selectedTruckId)?.registrationNumber} · {eligibleTrucks.find((truck) => truck.id === selectedTruckId)?.driverName ?? "Driver required"}</p></div> : null}
             <div className="flex items-start gap-2 rounded-xl border border-green-200 bg-green-50 p-3 text-xs leading-5 text-green-900"><ShieldCheck className="mt-0.5 size-4 shrink-0" />Capacity and driver eligibility have been checked using frontend mock data.</div>
             <button className="min-h-12 w-full rounded-xl bg-movenet-emerald px-4 text-sm font-extrabold text-white hover:bg-[#d94a17]" type="submit">Submit preview bid</button>
           </form>

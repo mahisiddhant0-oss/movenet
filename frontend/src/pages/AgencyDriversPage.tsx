@@ -1,122 +1,71 @@
-import {
-  BadgeCheck,
-  FileLock2,
-  LayoutDashboard,
-  Plus,
-  Search,
-  UserRound
-} from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { BadgeCheck, CalendarX2, FileLock2, LayoutDashboard, Pencil, Plus, Search, Truck, UserRound, XCircle } from "lucide-react";
+import { type FormEvent, useMemo, useState } from "react";
 
-import {
-  DashboardShell,
-  type DashboardNavigationItem
-} from "../components/layout/DashboardShell";
+import { DashboardShell, type DashboardNavigationItem } from "../components/layout/DashboardShell";
 import { Modal } from "../components/ui/Modal";
-import {
-  agencyDrivers,
-  maskLicence,
-  type AgencyDriver
-} from "../features/operations/operationsData";
+import { agencyFleet } from "../features/load-board/loadBoardData";
+import { agencyDrivers, maskLicence, type AgencyDriver } from "../features/operations/operationsData";
 
-const navigationItems: DashboardNavigationItem[] = [
-  { icon: LayoutDashboard, label: "Overview", to: "/dashboard/agency" }
-];
+const navigationItems: DashboardNavigationItem[] = [{ icon: LayoutDashboard, label: "Overview", to: "/dashboard/agency" }];
 const controlClass = "min-h-11 w-full rounded-xl border bg-white px-4 text-sm text-movenet-text";
+const today = new Date();
+const licenceIsValid = (value: string) => !Number.isNaN(new Date(value).getTime()) && new Date(value) >= new Date(today.getFullYear(), today.getMonth(), today.getDate());
 
 export const AgencyDriversPage = () => {
   const [drivers, setDrivers] = useState<AgencyDriver[]>(agencyDrivers);
   const [query, setQuery] = useState("");
-  const [isAddOpen, setIsAddOpen] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<AgencyDriver["status"] | "ALL">("ALL");
   const [message, setMessage] = useState<string | null>(null);
+  const [isAddOpen, setIsAddOpen] = useState(false);
+  const [editTarget, setEditTarget] = useState<AgencyDriver | null>(null);
+  const [statusTarget, setStatusTarget] = useState<AgencyDriver | null>(null);
 
-  const visibleDrivers = drivers.filter((driver) =>
-    `${driver.name} ${driver.phone} ${driver.licenceNumber} ${driver.truckRegistration ?? ""}`
-      .toLowerCase()
-      .includes(query.trim().toLowerCase())
-  );
+  const visibleDrivers = useMemo(() => drivers.filter((driver) => `${driver.name} ${driver.phone} ${driver.licenceNumber} ${driver.truckRegistration ?? ""}`.toLowerCase().includes(query.trim().toLowerCase()) && (statusFilter === "ALL" || driver.status === statusFilter)), [drivers, query, statusFilter]);
+  const availableTrucks = (currentDriver: AgencyDriver | null) => agencyFleet.filter((truck) => truck.status === "AVAILABLE" && (!drivers.some((driver) => driver.truckRegistration === truck.registrationNumber && driver.id !== currentDriver?.id) || truck.registrationNumber === currentDriver?.truckRegistration));
 
-  const addDriver = (event: FormEvent<HTMLFormElement>) => {
+  const saveDriver = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
+    const data = new FormData(event.currentTarget);
     const name = String(data.get("name") ?? "").trim();
     const phone = String(data.get("phone") ?? "").trim();
+    const address = String(data.get("address") ?? "").trim();
     const licenceNumber = String(data.get("licenceNumber") ?? "").trim().toUpperCase();
     const licenceExpiry = String(data.get("licenceExpiry") ?? "");
     const aadhaarLastFour = String(data.get("aadhaarLastFour") ?? "").trim();
     const experienceYears = Number(data.get("experienceYears"));
-    if (!name || phone.replace(/\D/g, "").length < 10 || !licenceNumber || aadhaarLastFour.length !== 4) return;
-
-    setDrivers((current) => [
-      {
-        aadhaarLastFour,
-        experienceYears,
-        id: `DRV-${Date.now().toString().slice(-5)}`,
-        licenceExpiry,
-        licenceNumber,
-        name,
-        phone,
-        status: "ACTIVE",
-        truckRegistration: null,
-        verified: false
-      },
-      ...current
-    ]);
+    const truckRegistration = String(data.get("truckRegistration") ?? "") || null;
+    if (!name || phone.replace(/\D/g, "").length < 10 || !address || !licenceNumber || !licenceIsValid(licenceExpiry) || !/^\d{4}$/.test(aadhaarLastFour) || experienceYears < 0) { setMessage("Enter complete driver details with a valid, unexpired driving licence."); return; }
+    if (truckRegistration && drivers.some((driver) => driver.truckRegistration === truckRegistration && driver.id !== editTarget?.id)) { setMessage("This truck already has another assigned driver."); return; }
+    if (editTarget) {
+      setDrivers((current) => current.map((driver) => driver.id === editTarget.id ? { ...driver, aadhaarLastFour, address, experienceYears, licenceExpiry, licenceNumber, name, phone, truckRegistration } : driver));
+      setMessage(`${name}'s preview record was updated.`);
+      setEditTarget(null);
+      return;
+    }
+    setDrivers((current) => [{ aadhaarLastFour, address, experienceYears, id: `DRV-${Date.now().toString().slice(-5)}`, licenceExpiry, licenceNumber, name, phone, status: "ACTIVE", truckRegistration, verified: false }, ...current]);
     setMessage(`${name} was added as an unverified frontend preview driver.`);
-    form.reset();
     setIsAddOpen(false);
   };
 
-  const toggleDriver = (driverId: string) => {
-    setDrivers((current) =>
-      current.map((driver) =>
-        driver.id === driverId
-          ? { ...driver, status: driver.status === "ACTIVE" ? "INACTIVE" : "ACTIVE" }
-          : driver
-      )
-    );
+  const changeStatus = () => {
+    if (!statusTarget) return;
+    const nextStatus = statusTarget.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
+    setDrivers((current) => current.map((driver) => driver.id === statusTarget.id ? { ...driver, status: nextStatus } : driver));
+    setMessage(`${statusTarget.name} is now ${nextStatus.toLowerCase()}. ${nextStatus === "INACTIVE" ? "They cannot be used for new bids." : "Their licence still needs to be valid for bid eligibility."}`);
+    setStatusTarget(null);
   };
 
-  return (
-    <DashboardShell navigationItems={navigationItems} roleLabel="Truck agency workspace" title="Drivers">
-      {message ? <p className="mb-5 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900" role="status">{message}</p> : null}
-      <section className="rounded-2xl border border-movenet-border bg-white shadow-sm">
-        <div className="flex flex-col gap-3 border-b border-movenet-border p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-          <label className="relative w-full max-w-md"><span className="sr-only">Search drivers</span><Search className="absolute left-4 top-1/2 size-4 -translate-y-1/2 text-movenet-muted" /><input className="min-h-11 w-full rounded-xl border bg-movenet-surface pl-10 pr-4 text-sm" onChange={(event) => setQuery(event.target.value)} placeholder="Search driver, licence, phone, or truck…" value={query} /></label>
-          <button className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-movenet-emerald px-4 text-sm font-extrabold text-white" onClick={() => setIsAddOpen(true)} type="button"><Plus className="size-4" />Add driver</button>
-        </div>
-
-        <div className="grid gap-4 p-4 lg:grid-cols-2 sm:p-5">
-          {visibleDrivers.map((driver) => (
-            <article className="rounded-2xl border border-movenet-border p-5" key={driver.id}>
-              <div className="flex items-start gap-4">
-                <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-movenet-mint text-movenet-emerald"><UserRound className="size-5" /></span>
-                <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h2 className="font-extrabold text-movenet-text">{driver.name}</h2>{driver.verified ? <BadgeCheck className="size-4 text-blue-600" aria-label="Identity verified" /> : <span className="rounded-full bg-amber-50 px-2 py-1 text-[10px] font-extrabold text-amber-800">Verification pending</span>}</div><p className="mt-1 text-xs text-movenet-muted">{driver.phone} · {driver.experienceYears} years experience</p></div>
-                <span className={`rounded-full px-3 py-1 text-[10px] font-extrabold ${driver.status === "ACTIVE" ? "bg-movenet-success-soft text-movenet-success" : "bg-slate-100 text-slate-600"}`}>{driver.status.toLowerCase()}</span>
-              </div>
-              <dl className="mt-5 grid gap-3 rounded-xl bg-movenet-surface p-4 sm:grid-cols-2"><div><dt className="text-xs text-movenet-muted">Driving licence</dt><dd className="mt-1 text-xs font-extrabold text-movenet-text">{maskLicence(driver.licenceNumber)}</dd></div><div><dt className="text-xs text-movenet-muted">Licence expiry</dt><dd className="mt-1 text-xs font-extrabold text-movenet-text">{driver.licenceExpiry}</dd></div><div><dt className="text-xs text-movenet-muted">Aadhaar</dt><dd className="mt-1 text-xs font-extrabold text-movenet-text">XXXX XXXX {driver.aadhaarLastFour}</dd></div><div><dt className="text-xs text-movenet-muted">Assigned truck</dt><dd className="mt-1 text-xs font-extrabold text-movenet-text">{driver.truckRegistration ?? "Not assigned"}</dd></div></dl>
-              <button className="mt-4 min-h-10 w-full rounded-lg border border-movenet-border text-xs font-extrabold text-movenet-text hover:bg-movenet-cloud" onClick={() => toggleDriver(driver.id)} type="button">Mark {driver.status === "ACTIVE" ? "inactive" : "active"}</button>
-            </article>
-          ))}
-          {visibleDrivers.length === 0 ? <div className="py-12 text-center lg:col-span-2"><UserRound className="mx-auto size-9 text-movenet-muted" /><h2 className="mt-4 text-lg font-extrabold text-movenet-text">No drivers found</h2><p className="mt-2 text-sm text-movenet-muted">Change the search or add a driver.</p></div> : null}
-        </div>
-      </section>
-
-      <Modal isOpen={isAddOpen} onClose={() => setIsAddOpen(false)} title="Add driver">
-        <form className="space-y-4" onSubmit={addDriver}>
-          <Field label="Full name"><input className={controlClass} name="name" placeholder="Driver full name" required /></Field>
-          <Field label="Official phone number"><input className={controlClass} name="phone" placeholder="+91 98765 43210" required type="tel" /></Field>
-          <div className="grid gap-4 sm:grid-cols-2"><Field label="Driving licence number"><input className={controlClass} name="licenceNumber" required /></Field><Field label="Licence expiry"><input className={controlClass} name="licenceExpiry" required type="date" /></Field></div>
-          <div className="grid gap-4 sm:grid-cols-2"><Field label="Years of experience"><input className={controlClass} min="0" name="experienceYears" required type="number" /></Field><Field label="Aadhaar last four digits"><input className={controlClass} inputMode="numeric" maxLength={4} minLength={4} name="aadhaarLastFour" pattern="[0-9]{4}" placeholder="1234" required /></Field></div>
-          <Field label="Driving licence document"><input className="block w-full rounded-xl border border-dashed border-movenet-border p-3 text-xs" type="file" accept="image/*,.pdf" /></Field>
-          <Field label="Aadhaar document (private verification only)"><input className="block w-full rounded-xl border border-dashed border-movenet-border p-3 text-xs" type="file" accept="image/*,.pdf" /></Field>
-          <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs leading-5 text-red-900"><FileLock2 className="mt-0.5 size-4 shrink-0" />The preview never displays or persists a full Aadhaar number. File selections are not uploaded until a private backend storage flow exists.</div>
-          <button className="min-h-12 w-full rounded-xl bg-movenet-emerald text-sm font-extrabold text-white" type="submit">Add preview driver</button>
-        </form>
-      </Modal>
-    </DashboardShell>
-  );
+  return <DashboardShell navigationItems={navigationItems} roleLabel="Truck agency workspace" title="Drivers">
+    <div className="grid gap-4 sm:grid-cols-3"><Metric label="Total drivers" value={drivers.length} /><Metric label="Bid-eligible" value={drivers.filter((driver) => driver.status === "ACTIVE" && licenceIsValid(driver.licenceExpiry)).length} /><Metric label="Assigned to trucks" value={drivers.filter((driver) => driver.truckRegistration).length} /></div>
+    {message ? <div className="mt-5 flex items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900" role="status"><span>{message}</span><button aria-label="Dismiss" onClick={() => setMessage(null)} type="button"><XCircle className="size-4" /></button></div> : null}
+    <section className="mt-6 rounded-2xl border border-movenet-border bg-white shadow-sm"><div className="flex flex-col gap-3 border-b border-movenet-border p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"><div className="flex w-full max-w-2xl flex-col gap-3 sm:flex-row"><label className="relative flex-1"><span className="sr-only">Search drivers</span><Search className="absolute left-4 top-1/2 size-4 -translate-y-1/2 text-movenet-muted" /><input className="min-h-11 w-full rounded-xl border bg-movenet-surface pl-10 pr-4 text-sm" onChange={(event) => setQuery(event.target.value)} placeholder="Search driver, licence, phone, or truck…" value={query} /></label><select className="min-h-11 rounded-xl border bg-white px-4 text-sm font-bold" onChange={(event) => setStatusFilter(event.target.value as AgencyDriver["status"] | "ALL")} value={statusFilter}><option value="ALL">All statuses</option><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option></select></div><button className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-movenet-emerald px-4 text-sm font-extrabold text-white" onClick={() => setIsAddOpen(true)} type="button"><Plus className="size-4" />Add driver</button></div>
+      <div className="grid gap-4 p-4 lg:grid-cols-2 sm:p-5">{visibleDrivers.map((driver) => { const eligible = driver.status === "ACTIVE" && licenceIsValid(driver.licenceExpiry); return <article className="rounded-2xl border border-movenet-border p-5" key={driver.id}><div className="flex items-start gap-4"><span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-movenet-mint text-movenet-emerald"><UserRound className="size-5" /></span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h2 className="font-extrabold text-movenet-text">{driver.name}</h2>{driver.verified ? <span className="inline-flex items-center gap-1 text-xs font-bold text-blue-700"><BadgeCheck className="size-4" />Identity verified</span> : <span className="rounded-full bg-amber-50 px-2 py-1 text-[10px] font-extrabold text-amber-800">Verification pending</span>}</div><p className="mt-1 text-xs text-movenet-muted">{driver.phone} · {driver.experienceYears} years experience</p></div><span className={`rounded-full px-3 py-1 text-[10px] font-extrabold ${driver.status === "ACTIVE" ? "bg-movenet-success-soft text-movenet-success" : "bg-slate-100 text-slate-600"}`}>{driver.status.toLowerCase()}</span></div><dl className="mt-5 grid gap-3 rounded-xl bg-movenet-surface p-4 sm:grid-cols-2"><div><dt className="text-xs text-movenet-muted">Driving licence</dt><dd className="mt-1 text-xs font-extrabold text-movenet-text">{maskLicence(driver.licenceNumber)}</dd></div><div><dt className="text-xs text-movenet-muted">Licence expiry</dt><dd className={`mt-1 flex items-center gap-1 text-xs font-extrabold ${licenceIsValid(driver.licenceExpiry) ? "text-movenet-text" : "text-red-700"}`}>{!licenceIsValid(driver.licenceExpiry) ? <CalendarX2 className="size-3.5" /> : null}{driver.licenceExpiry}</dd></div><div><dt className="text-xs text-movenet-muted">Aadhaar</dt><dd className="mt-1 text-xs font-extrabold text-movenet-text">XXXX XXXX {driver.aadhaarLastFour}</dd></div><div><dt className="text-xs text-movenet-muted">Assigned truck</dt><dd className="mt-1 flex items-center gap-1 text-xs font-extrabold text-movenet-text"><Truck className="size-3.5" />{driver.truckRegistration ?? "Not assigned"}</dd></div></dl><p className={`mt-3 text-xs font-bold ${eligible ? "text-movenet-success" : "text-red-700"}`}>{eligible ? "Eligible for new bids" : driver.status !== "ACTIVE" ? "Inactive drivers cannot be used for new bids" : "Licence expired — cannot be used for new bids"}</p><div className="mt-4 grid grid-cols-2 gap-2"><button className="flex min-h-10 items-center justify-center gap-2 rounded-lg border border-movenet-border text-xs font-extrabold text-movenet-text hover:bg-movenet-cloud" onClick={() => setEditTarget(driver)} type="button"><Pencil className="size-3.5" />Edit</button><button className="min-h-10 rounded-lg border border-movenet-border text-xs font-extrabold text-movenet-text hover:bg-movenet-cloud" onClick={() => setStatusTarget(driver)} type="button">Mark {driver.status === "ACTIVE" ? "inactive" : "active"}</button></div></article>; })}{visibleDrivers.length === 0 ? <div className="py-12 text-center lg:col-span-2"><UserRound className="mx-auto size-9 text-movenet-muted" /><h2 className="mt-4 text-lg font-extrabold text-movenet-text">No drivers found</h2><p className="mt-2 text-sm text-movenet-muted">Change the search or add a driver.</p></div> : null}</div>
+    </section>
+    <DriverForm availableTrucks={availableTrucks(editTarget)} driver={editTarget} isOpen={isAddOpen || Boolean(editTarget)} onClose={() => { setIsAddOpen(false); setEditTarget(null); }} onSubmit={saveDriver} title={editTarget ? "Edit driver" : "Add driver"} />
+    <Modal isOpen={Boolean(statusTarget)} onClose={() => setStatusTarget(null)} title={statusTarget?.status === "ACTIVE" ? "Mark driver inactive" : "Mark driver active"}>{statusTarget ? <div><p className="text-sm leading-6 text-movenet-muted">{statusTarget.status === "ACTIVE" ? "This driver will remain in history but will be blocked from new truck assignments and bids." : "The driver will still require a valid licence before they can be used for a bid."}</p><button className="mt-5 min-h-11 w-full rounded-xl bg-movenet-forest px-4 text-sm font-extrabold text-white" onClick={changeStatus} type="button">Confirm status change</button></div> : null}</Modal>
+  </DashboardShell>;
 };
 
+const DriverForm = ({ availableTrucks, driver, isOpen, onClose, onSubmit, title }: { availableTrucks: { registrationNumber: string; type: string }[]; driver: AgencyDriver | null; isOpen: boolean; onClose: () => void; onSubmit: (event: FormEvent<HTMLFormElement>) => void; title: string }) => <Modal isOpen={isOpen} onClose={onClose} title={title}><form className="space-y-4" onSubmit={onSubmit}><Field label="Full name"><input className={controlClass} defaultValue={driver?.name} name="name" placeholder="Driver full name" required /></Field><Field label="Official phone number"><input className={controlClass} defaultValue={driver?.phone} name="phone" placeholder="+91 98765 43210" required type="tel" /></Field><Field label="Residential address"><textarea className="min-h-20 w-full rounded-xl border p-3 text-sm" defaultValue={driver?.address} name="address" placeholder="Driver's residential address" required /></Field><div className="grid gap-4 sm:grid-cols-2"><Field label="Driving licence number"><input className={controlClass} defaultValue={driver?.licenceNumber} name="licenceNumber" required /></Field><Field label="Licence expiry"><input className={controlClass} defaultValue={driver?.licenceExpiry ? new Date(driver.licenceExpiry).toISOString().slice(0, 10) : ""} name="licenceExpiry" required type="date" /></Field></div><div className="grid gap-4 sm:grid-cols-2"><Field label="Years of experience"><input className={controlClass} defaultValue={driver?.experienceYears} min="0" name="experienceYears" required type="number" /></Field><Field label="Aadhaar last four digits"><input className={controlClass} defaultValue={driver?.aadhaarLastFour} inputMode="numeric" maxLength={4} minLength={4} name="aadhaarLastFour" pattern="[0-9]{4}" placeholder="1234" required /></Field></div><Field label="Assign available truck"><select className={controlClass} defaultValue={driver?.truckRegistration ?? ""} name="truckRegistration"><option value="">Assign later</option>{availableTrucks.map((truck) => <option key={truck.registrationNumber} value={truck.registrationNumber}>{truck.registrationNumber} · {truck.type}</option>)}</select></Field><Field label="Driving licence document"><input accept="image/*,.pdf" className="block w-full rounded-xl border border-dashed border-movenet-border p-3 text-xs" type="file" /></Field><Field label="Aadhaar document (private verification only)"><input accept="image/*,.pdf" className="block w-full rounded-xl border border-dashed border-movenet-border p-3 text-xs" type="file" /></Field><div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs leading-5 text-red-900"><FileLock2 className="mt-0.5 size-4 shrink-0" />The preview never displays or persists a full Aadhaar number. File selections are not uploaded until private backend storage exists.</div><button className="min-h-12 w-full rounded-xl bg-movenet-emerald text-sm font-extrabold text-white" type="submit">{driver ? "Save preview changes" : "Add preview driver"}</button></form></Modal>;
 const Field = ({ children, label }: { children: React.ReactNode; label: string }) => <label className="block"><span className="mb-2 block text-sm font-bold text-movenet-text">{label}</span>{children}</label>;
+const Metric = ({ label, value }: { label: string; value: number | string }) => <article className="rounded-2xl border border-movenet-border bg-white p-5 shadow-sm"><p className="text-xs font-bold text-movenet-muted">{label}</p><p className="mt-2 text-2xl font-extrabold text-movenet-text">{value}</p></article>;

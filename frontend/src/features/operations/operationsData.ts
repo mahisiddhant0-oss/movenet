@@ -1,5 +1,6 @@
 export type AgencyDriver = {
   aadhaarLastFour: string;
+  address?: string;
   experienceYears: number;
   id: string;
   licenceExpiry: string;
@@ -15,9 +16,13 @@ export type AgencyBidRecord = {
   amount: number;
   bidId: string;
   driverName: string;
+  estimatedDelivery: string;
+  message: string;
+  offeredPrice: number;
+  pickupTime: string;
   route: string;
   shipmentId: string;
-  status: "SUBMITTED" | "SHORTLISTED" | "ACCEPTED" | "REJECTED" | "WITHDRAWN";
+  status: "SUBMITTED" | "SHORTLISTED" | "ACCEPTED" | "REJECTED" | "WITHDRAWN" | "CLOSED";
   submittedAt: string;
   truckRegistration: string;
 };
@@ -78,6 +83,10 @@ export const agencyBidHistory: AgencyBidRecord[] = [
     amount: 30500,
     bidId: "BID-2041",
     driverName: "Suresh Yadav",
+    estimatedDelivery: "22 Dec 2026, 7:30 PM",
+    message: "Covered truck and loading coordination are available.",
+    offeredPrice: 32000,
+    pickupTime: "22 Dec 2026, 10:00 AM",
     route: "Delhi → Jaipur",
     shipmentId: "MN-78456",
     status: "SHORTLISTED",
@@ -88,6 +97,10 @@ export const agencyBidHistory: AgencyBidRecord[] = [
     amount: 27000,
     bidId: "BID-2042",
     driverName: "Deepak Rana",
+    estimatedDelivery: "23 Dec 2026, 5:00 PM",
+    message: "Capacity confirmed for the cargo.",
+    offeredPrice: 28500,
+    pickupTime: "23 Dec 2026, 8:00 AM",
     route: "Dehradun → Chandigarh",
     shipmentId: "MN-78457",
     status: "SUBMITTED",
@@ -98,6 +111,10 @@ export const agencyBidHistory: AgencyBidRecord[] = [
     amount: 39800,
     bidId: "BID-2038",
     driverName: "Kamal Singh",
+    estimatedDelivery: "24 Dec 2026, 8:00 PM",
+    message: "Container truck and experienced driver assigned.",
+    offeredPrice: 41000,
+    pickupTime: "24 Dec 2026, 9:00 AM",
     route: "Gurugram → Lucknow",
     shipmentId: "MN-78458",
     status: "ACCEPTED",
@@ -111,4 +128,40 @@ export const maskLicence = (licence: string): string => {
   return compact.length > 6
     ? `${compact.slice(0, 4)}••••${compact.slice(-4)}`
     : "••••";
+};
+
+const agencyBidStorageKey = "movenet.agency.preview-bids.v1";
+
+const canUseStorage = (): boolean => typeof window !== "undefined";
+
+export const loadPreviewAgencyBids = (): AgencyBidRecord[] => {
+  if (!canUseStorage()) return [];
+  try {
+    const stored = window.localStorage.getItem(agencyBidStorageKey);
+    return stored ? (JSON.parse(stored) as AgencyBidRecord[]) : [];
+  } catch {
+    return [];
+  }
+};
+
+export const savePreviewAgencyBid = (bid: AgencyBidRecord): boolean => {
+  if (!canUseStorage()) return false;
+  try {
+    const current = loadPreviewAgencyBids();
+    window.localStorage.setItem(agencyBidStorageKey, JSON.stringify([bid, ...current].slice(0, 30)));
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export const updatePreviewAgencyBid = (bid: AgencyBidRecord): boolean => {
+  if (!canUseStorage()) return false;
+  try {
+    const current = loadPreviewAgencyBids();
+    window.localStorage.setItem(agencyBidStorageKey, JSON.stringify(current.map((candidate) => candidate.bidId === bid.bidId ? bid : candidate)));
+    return true;
+  } catch {
+    return false;
+  }
 };

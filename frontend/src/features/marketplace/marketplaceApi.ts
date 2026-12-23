@@ -8,13 +8,65 @@ type Pagination = {
 };
 
 export type LoadSummary = {
+  cargoCategory: "GENERAL" | "PERISHABLE" | "LIQUID" | "HAZARDOUS" | "OVERSIZED";
   cargoDescription: string;
+  createdAt: string;
   deliveryLabel: string;
+  deliveryWindowEnd: string;
+  deliveryWindowStart: string;
   id: string;
   pickupLabel: string;
+  pickupWindowEnd: string;
+  pickupWindowStart: string;
+  quotedBudgetPaise: number | null;
   requiredCapacityKg: number;
   status: "OPEN" | "CANCELLED" | "BOOKED";
   title: string;
+  updatedAt: string;
+};
+
+export type CreateLoadRequest = {
+  cargoCategory: "general" | "perishable" | "liquid" | "hazardous" | "oversized";
+  cargoDescription: string;
+  deliveryLabel: string;
+  deliveryWindowEnd: string;
+  deliveryWindowStart: string;
+  pickupLabel: string;
+  pickupWindowEnd: string;
+  pickupWindowStart: string;
+  quotedBudgetPaise: number;
+  requiredCapacityKg: number;
+  title: string;
+};
+
+export type MarketplaceBidSummary = {
+  agencyName: string;
+  createdAt: string;
+  deliveryLabel: string;
+  driverName: string;
+  estimatedDeliveryAt: string;
+  id: string;
+  loadId: string;
+  message: string;
+  pickupLabel: string;
+  proposedPickupAt: string;
+  proposedPricePaise: number;
+  quotedBudgetPaise: number | null;
+  status: "PENDING" | "WITHDRAWN" | "REJECTED" | "ACCEPTED";
+  truckRegistration: string;
+  truckType: string;
+  updatedAt: string;
+};
+
+export type CreateMarketplaceBidRequest = {
+  driverName: string;
+  estimatedDeliveryAt: string;
+  loadId: string;
+  message?: string;
+  proposedPickupAt: string;
+  proposedPricePaise: number;
+  truckRegistration: string;
+  truckType: string;
 };
 
 export type AgencyProfile = {
@@ -68,7 +120,38 @@ export const getMyLoads = (accessToken: string): Promise<{
   loads: LoadSummary[];
   pagination: Pagination;
 }> =>
-  authenticatedApiRequest(accessToken, "/loads?page=1&pageSize=5");
+  authenticatedApiRequest(accessToken, "/loads?page=1&pageSize=100");
+
+export const getMarketplaceLoads = (accessToken: string): Promise<{
+  loads: LoadSummary[];
+  pagination: Pagination;
+}> => authenticatedApiRequest(accessToken, "/marketplace/loads?page=1&pageSize=100");
+
+export const createLoad = (
+  accessToken: string,
+  request: CreateLoadRequest
+): Promise<{ load: LoadSummary }> =>
+  authenticatedApiRequest(accessToken, "/loads", {
+    body: JSON.stringify(request),
+    headers: { "Content-Type": "application/json" },
+    method: "POST"
+  });
+
+export const createMarketplaceBid = (accessToken: string, request: CreateMarketplaceBidRequest): Promise<{ bid: MarketplaceBidSummary }> =>
+  authenticatedApiRequest(accessToken, "/marketplace-bids", {
+    body: JSON.stringify(request),
+    headers: { "Content-Type": "application/json" },
+    method: "POST"
+  });
+
+export const getMyMarketplaceBids = (accessToken: string): Promise<{ bids: MarketplaceBidSummary[]; pagination: Pagination }> =>
+  authenticatedApiRequest(accessToken, "/marketplace-bids/sent?page=1&pageSize=100");
+
+export const getReceivedMarketplaceBids = (accessToken: string): Promise<{ bids: MarketplaceBidSummary[]; pagination: Pagination }> =>
+  authenticatedApiRequest(accessToken, "/marketplace-bids/received?page=1&pageSize=100");
+
+export const rejectMarketplaceBid = (accessToken: string, bidId: string): Promise<void> =>
+  authenticatedApiRequest(accessToken, `/marketplace-bids/${bidId}/reject`, { method: "PATCH" });
 
 export const getAgencyOverview = async (accessToken: string): Promise<{
   agency: AgencyProfile | null;

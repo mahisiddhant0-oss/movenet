@@ -18,6 +18,11 @@ enum UserStatus {
   SUSPENDED
 }
 
+enum OAuthProvider {
+  GOOGLE
+  MICROSOFT
+}
+
 enum AgencyVerificationStatus {
   PENDING
   VERIFIED
@@ -80,6 +85,13 @@ enum OfferStatus {
   EXPIRED
 }
 
+enum MarketplaceBidStatus {
+  PENDING
+  WITHDRAWN
+  REJECTED
+  ACCEPTED
+}
+
 enum BookingStatus {
   CONFIRMED
   IN_TRANSIT
@@ -107,13 +119,16 @@ model User {
   id           String     @id @default(uuid()) @db.Uuid
   fullName     String     @map("full_name") @db.VarChar(120)
   email        String     @unique @db.VarChar(320)
-  passwordHash String     @map("password_hash") @db.Text
+  passwordHash String?    @map("password_hash") @db.Text
+  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(3)
   role         UserRole   @default(SHIPPER)
   status       UserStatus @default(ACTIVE)
   createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   refreshSessions RefreshSession[]
+  oauthAccounts   OAuthAccount[]
+  emailVerificationCodes EmailVerificationCode[]
   agency          Agency?
   loads           Load[]
   bookings        Booking[]
@@ -124,6 +139,37 @@ model User {
   @@index([role])
   @@index([status])
   @@map("users")
+}
+
+model EmailVerificationCode {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  codeHash   String    @map("code_hash") @db.Text
+  attempts   Int       @default(0)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  consumedAt DateTime? @map("consumed_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("email_verification_codes")
+}
+
+model OAuthAccount {
+  id                String        @id @default(uuid()) @db.Uuid
+  userId            String        @map("user_id") @db.Uuid
+  provider          OAuthProvider
+  providerAccountId String        @map("provider_account_id") @db.VarChar(255)
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@unique([userId, provider])
+  @@index([userId])
+  @@map("oauth_accounts")
 }
 
 model Agency {
@@ -141,6 +187,7 @@ model Agency {
   drivers        Driver[]
   availabilities TruckAvailability[]
   offers         Offer[]
+  marketplaceBids MarketplaceBid[]
   bookings       Booking[]
 
   @@index([verificationStatus])
@@ -172,6 +219,7 @@ model Load {
   shipper User @relation(fields: [shipperUserId], references: [id], onDelete: Restrict)
   matches  Match[]
   bookings Booking[]
+  marketplaceBids MarketplaceBid[]
 
   @@index([shipperUserId, status, createdAt])
   @@index([status, pickupWindowStart])
@@ -292,6 +340,30 @@ model Offer {
   @@index([matchId, status])
   @@index([expiresAt])
   @@map("offers")
+}
+
+model MarketplaceBid {
+  id                  String               @id @default(uuid()) @db.Uuid
+  loadId              String               @map("load_id") @db.Uuid
+  agencyId            String               @map("agency_id") @db.Uuid
+  proposedPricePaise  Int                  @map("proposed_price_paise")
+  truckRegistration   String               @map("truck_registration") @db.VarChar(20)
+  truckType           String               @map("truck_type") @db.VarChar(100)
+  driverName          String               @map("driver_name") @db.VarChar(120)
+  proposedPickupAt    DateTime             @map("proposed_pickup_at") @db.Timestamptz(3)
+  estimatedDeliveryAt DateTime             @map("estimated_delivery_at") @db.Timestamptz(3)
+  message             String               @default("") @db.VarChar(1000)
+  status              MarketplaceBidStatus @default(PENDING)
+  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  load   Load   @relation(fields: [loadId], references: [id], onDelete: Cascade)
+  agency Agency @relation(fields: [agencyId], references: [id], onDelete: Restrict)
+
+  @@unique([loadId, agencyId, truckRegistration])
+  @@index([agencyId, status, createdAt])
+  @@index([loadId, status, createdAt])
+  @@map("marketplace_bids")
 }
 
 model Booking {

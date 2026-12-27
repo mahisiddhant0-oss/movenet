@@ -22,6 +22,7 @@ import { bookingRouter } from "./modules/bookings/booking.routes.js";
 import { adminRouter } from "./modules/admin/admin.routes.js";
 import { notificationRouter } from "./modules/notifications/notification.routes.js";
 import { truckRouter } from "./modules/trucks/truck.routes.js";
+import { aiRouter } from "./modules/ai/ai.routes.js";
 import { isAppError } from "./shared/errors/app-error.js";
 import { requestLogger } from "./middleware/request-logger.js";
 
@@ -74,6 +75,7 @@ export const createApp = () => {
   app.use("/api/v1/admin", adminRouter);
   app.use("/api/v1/geospatial", geospatialRouter);
   app.use("/api/v1/trucks", truckRouter);
+  app.use("/api/v1/ai", aiRouter);
 
   app.get(
     "/api/v1/health/dependencies",

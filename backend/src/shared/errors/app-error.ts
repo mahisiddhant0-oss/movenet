@@ -45,7 +45,8 @@ export type AppErrorCode =
   | "TRUCK_AVAILABILITY_NOT_FOUND"
   | "TRUCK_REGISTRATION_ALREADY_EXISTS"
   | "DRIVER_NOT_ACTIVE"
-  | "VALIDATION_ERROR";
+  | "VALIDATION_ERROR"
+  | "AI_UNAVAILABLE";
 
 type AppErrorOptions = {
   code: AppErrorCode;

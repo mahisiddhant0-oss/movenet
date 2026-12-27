@@ -1,195 +1,173 @@
 # MoveNet
 
-> Smarter Routes. Better Loads. Fewer Empty Miles.
+MoveNet is a full-stack logistics marketplace for shippers and transport agencies.
+It is designed around a practical problem in freight operations: helping shippers
+find suitable transport capacity while helping agencies discover compatible loads
+for their available trucks.
 
-MoveNet is a full-stack logistics marketplace in development. It is being built to
-help shippers discover suitable transport capacity and help transport agencies find
-compatible return-trip loads, with the long-term goal of reducing empty truck
-journeys.
+The project is also a hands-on engineering project. It focuses on building the
+parts of a logistics platform that are easy to get wrong in practice: identity,
+ownership, geospatial data, matching decisions, booking consistency, caching, and
+safe API boundaries.
 
-## Project status
+> Smarter routes. Better loads. Fewer empty miles.
 
-- **Stage 0 — Architecture and planning:** complete.
-- **Stage 1 — Project setup:** complete and verified locally.
-- **Stage 2 — Premium frontend foundation:** complete and reviewed.
-  - Batches 1–5 are implemented.
-  - Frontend TypeScript checking and the production build pass locally.
-- **Stage 3 — Authentication and authorization:** complete and verified locally.
-  - Real registration, login, JWT authentication, role checks, refresh-session
-    rotation, protected routes, and logout are implemented.
-  - Backend integration tests, frontend production build, and local browser-flow
-    verification passed.
-- **Stage 4 — Database and core marketplace:** complete and verified locally.
-  - Agency profiles, trucks, drivers, truck availability, and shipper-owned loads
-    have migrated schemas, protected CRUD APIs, ownership checks, pagination, and
-    integration tests.
-  - Shipper and agency workspaces read their authorized marketplace records from the
-    live local API. Administrator data remains deliberately deferred to Stage 9.
-- **Stage 5 — Geospatial foundation:** complete and verified locally.
-  - Load and availability records support optional coordinates; PostGIS generated
-    geography columns and GIST indexes support nearby-open-load filtering.
-  - Backend geocoding and routing adapters support a clearly marked deterministic
-    mock provider for development and an opt-in Google Maps provider for deployment.
-- **Stage 6 — Matching engine:** complete and verified locally.
-  - A deterministic, explainable single-load matching workflow applies PostGIS
-    pre-filtering, capacity/cargo/time-window rules, route-detour estimates, and
-    configurable normalized scoring.
-- **Stage 7 — Offers and bookings:** complete and verified locally.
-  - Agency offers, shipper acceptance, idempotent serializable booking transactions,
-    state transitions, and immutable shipment events are implemented.
-- **Stage 8 — Redis optimization:** complete and verified locally.
-  - Versioned cache invalidation, process-local cache metrics, Redis-backed atomic
-    rate limiting, and cache-failure fallbacks are implemented and tested.
-- **Stage 9 — Notifications and administration:** complete and verified locally.
-  - Persisted user notifications, audit logs, agency verification, account moderation,
-    protected platform reporting, and a live admin overview are implemented.
-- **Stage 10 — Testing, security, and reliability:** complete and verified locally.
-  - Request IDs, safe JSON/body-limit errors, authorization and reliability coverage,
-    isolated PostGIS integration tests, and a documented development baseline are in place.
-  - The frontend production-dependency audit is clean. The backend audit reports three
-    high-severity Prisma tooling-tree advisories whose only suggested fix is a breaking
-    Prisma downgrade; this is documented for a deliberate dependency-resolution pass
-    before deployment rather than applied automatically.
+## Current implementation
 
-MoveNet is not yet deployed or operating as a live logistics marketplace. The core
-marketplace, geospatial, matching, offer, booking, Redis, administration, and
-reliability foundations are verified locally; deployment remains a planned stage.
+MoveNet currently includes a working local frontend and backend foundation with:
 
-- **Stage 11 — Deployment:** prepared, not executed.
-  - Vercel SPA configuration, Render Blueprint, production environment inventory,
-    migration sequencing, health checks, and release verification runbook are tracked.
-  - No public URL or deployment success is claimed until hosting resources are connected.
-- **Stage 12 — Portfolio and interview preparation:** in progress.
-  - Portfolio case study and API reference are tracked; future screenshots must come
-    from a real local or deployed workflow and will not be fabricated.
+- Role-based registration and login for shippers, agencies, and administrators.
+- Short-lived JWT access tokens with rotating, revocable refresh sessions.
+- Argon2id password hashing and optional Google, Microsoft, and Brevo email flows.
+- Agency profiles, trucks, drivers, and published truck availability.
+- Shipper-owned load creation, listing, retrieval, and updates.
+- PostgreSQL and PostGIS-backed location data and nearby-load queries.
+- Geocoding and route-estimate adapters with clearly marked development output.
+- Explainable matching based on capacity, cargo, time windows, route compatibility,
+  detour estimates, and profitability.
+- Agency offers, shipper offer review, and booking acceptance.
+- Idempotent booking transactions with durable shipment events.
+- Redis caching, versioned invalidation, atomic rate limiting, and cache metrics.
+- User notifications and protected administrator oversight endpoints.
+- A role-aware AI chat endpoint for authenticated shippers and agencies.
+- A typed, allowlisted AI tool layer with the first read-only tool implemented for
+  retrieving the authenticated shipper's own loads.
+- Frontend dashboard shells and marketplace views for the main user roles.
 
-## What is implemented
+The project is intended to run locally at present. It should not be treated as a
+live production logistics service until hosting, secrets, provider configuration,
+monitoring, and deployment verification have been completed.
 
-### Frontend foundation
+## Architecture
 
-- Responsive React, TypeScript, Vite, and Tailwind CSS application.
-- MoveNet design tokens, global accessibility defaults, responsive landing page, and
-  reusable `Button` component.
-- Shared routed marketing navigation and footer using Lucide icons.
-- Client-side routes:
-  - `/` — landing page
-  - `/how-it-works` — planned workflow and matching-decision explanation
-  - `/solutions/shippers` — shipper-focused product direction
-  - `/solutions/agencies` — transport-agency-focused product direction
-  - `/about` — project context and local-only contact preview
-  - `/login` — real sign-in screen
-  - `/register` — real shipper or transport-agency registration screen
-- Protected, responsive role-specific dashboard shells for shippers, transport
-  agencies, and administrators, built with a reusable dashboard layout.
-- Reusable `FormField`, `StatusBadge`, generic `DataTable`, `Modal`, `Toast`, loading
-  skeleton, loading, empty, and error components for future API-driven views.
-- Native form validation, password visibility controls, safe error messages, and
-  browser-side role routing.
-- In-memory access tokens only. The frontend never stores an access token or refresh
-  token in local or session storage; the browser sends the HttpOnly refresh cookie.
-- Browser session restoration coordinates refresh-token rotation across tabs with the
-  Web Locks API and uses non-sensitive lease metadata as a fallback.
+```text
+React + TypeScript + Vite frontend
+                |
+                | REST API with bearer access token
+                v
+Express + TypeScript backend
+  |        |         |          |
+  |        |         |          +-- OpenAI Responses API adapter
+  |        |         +------------- Redis cache and rate limits
+  |        +----------------------- PostgreSQL / PostGIS
+  +-------------------------------- Authentication and authorization
+```
 
-### Backend and local infrastructure foundation
-
-- Node.js, Express, TypeScript, and Zod API foundation.
-- `GET /api/v1/health` application health endpoint.
-- `GET /api/v1/health/dependencies` PostgreSQL/PostGIS and Redis connectivity check.
-- PostgreSQL 18 with PostGIS 3.7 through Docker Compose.
-- Redis 8 through Docker Compose.
-- Prisma 7 configuration, generated client, and versioned `users` identity migration
-  with user roles and account status.
-- Versioned `refresh_sessions` migration with token-family, expiry, and revocation
-  fields. Only a SHA-256 hash of each opaque refresh token is stored.
-- Real authentication endpoints for registration, login, refresh, logout, and current
-  user lookup. Passwords use Argon2id hashing, access tokens use signed JWTs, and
-  protected requests load the user's current role and status from PostgreSQL.
-- Registration creates the durable user and the initial refresh session in one
-  PostgreSQL transaction, preventing a partial account if session creation fails.
-- Versioned Prisma migration for one agency profile per agency account, with a
-  pending/verified/rejected verification state separate from account status.
-- Agency-profile API endpoints that derive ownership from the authenticated user and
-  reject client-controlled ownership or verification fields.
-- Versioned truck migrations with agency ownership, normalized globally unique
-  registration numbers, integer payload capacity, operational status, and a
-  database-level positive-capacity check.
-- Scoped truck APIs for registration, paginated fleet listing, retrieval, and updates.
-  Trucks are retired through their status rather than hard-deleted, preserving the
-  lifecycle boundary needed for future availability and booking records.
-- Versioned driver migration and secure agency-owned driver APIs. Licence numbers are
-  normalized and globally unique; expired licences and client-controlled agency IDs are
-  rejected. Drivers are deactivated by status rather than hard-deleted.
-- Vitest and Supertest authentication, agency-profile, truck, and driver integration
-  tests using a separate local test database.
-- Published truck-availability APIs with timezone-aware start/end windows, optional
-  active-driver assignment, status-based cancellation, and PostgreSQL exclusion
-  constraints that prevent overlapping published truck or driver schedules.
-- Shipper-owned load posting, listing, retrieval, and updates, with validated cargo
-  details, payload capacity, pickup/delivery windows, optional coordinates, and
-  status-based cancellation.
-- Role-scoped dashboard data reads for shipper loads, agency profile/fleet/driver/
-  availability summaries, and protected live admin overview totals.
-- PostGIS geography generated columns and GIST indexes for load pickup/delivery and
-  truck-availability origin/destination points.
-- Authenticated geocoding, route-estimate, and agency-only nearby-open-load endpoints.
-  The default deterministic mock provider returns `isMock: true`; it never represents
-  mock distances or coordinates as real-world values.
-- Explainable match records that pair one published truck availability with compatible
-  open loads. Mandatory capacity, cargo, time, and detour checks run before a
-  configurable normalized score is calculated; mock routes remain visibly marked.
-- Agency offers with validated price/expiry and role-scoped sent/received views.
-- PostgreSQL-backed booking acceptance using an idempotency key, serializable
-  transaction, conditional updates, and database constraints. Booking events preserve
-  lifecycle history; Redis is never the booking source of truth.
-- Redis cache-aside storage for route/geocode and match-list reads, versioned
-  invalidation after relevant writes, and a cache-metrics health endpoint.
-- Redis-backed atomic fixed-window limits for authentication and protected API routes;
-  cache/rate-limit infrastructure deliberately fails open if Redis is unavailable.
-- Persistent in-app notifications for offer and booking events, with user-scoped read
-  state and no notification content exposed across accounts.
-- Admin-only oversight APIs for users, agencies, trucks, loads, bookings, reports, and
-  audit logs. Agency verification and account-status changes write durable audit entries.
-- Safe request IDs, structured request metadata without secrets, and client-safe errors
-  for malformed JSON and payloads over the 1 MB API limit.
-- Strict TypeScript checks for frontend and backend.
+The backend is organized as a modular monolith. Each feature owns its routes,
+controllers, schemas, services, repositories, and types where appropriate. The API
+is the authorization boundary: the frontend may hide or show controls for usability,
+but resource ownership is always checked on the server.
 
 ## Technology stack
 
 | Area | Technology |
 |---|---|
-| Frontend | React, TypeScript, Vite, Tailwind CSS, React Router, Lucide React |
-| Backend | Node.js, Express, TypeScript, Zod |
-| Database | PostgreSQL, PostGIS, `pg` |
-| Cache | Redis |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS, React Router, Lucide React, Leaflet |
+| Backend | Node.js, Express 5, TypeScript, Zod |
+| Database | PostgreSQL 18, PostGIS, Prisma 7, `pg` |
+| Cache and limits | Redis 8 |
 | Local infrastructure | Docker Compose |
-| Data access | Prisma for identity and future relational data; parameterized PostgreSQL queries for advanced PostGIS work |
-| Testing | Vitest and Supertest: 48 locally passing unit and integration tests across auth, marketplace, maps, matching, booking, cache, admin, notifications, and reliability boundaries |
+| Authentication | JWT access tokens, rotating refresh sessions, Argon2id, OAuth adapters |
+| AI | OpenAI SDK and Responses API, provider abstraction, typed tool registry |
+| Testing | Vitest and Supertest |
+
+## Main product areas
+
+### Shippers
+
+Shippers can register, manage their account, create loads, review their own loads,
+see matching results, review received offers, and accept offers to create bookings.
+Load records include cargo details, capacity requirements, pickup and delivery
+information, time windows, and optional coordinates.
+
+### Transport agencies
+
+Agencies can create an agency profile, manage trucks and drivers, publish truck
+availability, inspect compatible loads, submit offers, and view their bookings.
+Availability is protected by database constraints that prevent overlapping published
+truck or driver schedules.
+
+### Matching
+
+Matching is deterministic and explainable. Candidate loads are filtered using
+operational constraints before a normalized score is calculated. The resulting
+match stores the component scores, route information, estimated detour, and an
+explanation object so that the decision can be inspected instead of appearing as a
+black box.
+
+### Bookings
+
+Booking acceptance is handled by PostgreSQL, not Redis. The transaction uses an
+idempotency key, conditional state changes, serializable transaction handling, and
+database constraints. Booking events preserve the operational history of the
+shipment.
+
+### AI assistant
+
+The backend exposes:
+
+```text
+POST /api/v1/ai/chat
+```
+
+The endpoint is restricted to authenticated `SHIPPER` and `AGENCY` accounts. The
+request is validated with Zod, protected by a dedicated Redis-backed rate limit, and
+sent through a server-side LLM provider adapter. Provider failures return a safe API
+error rather than leaking configuration or provider details.
+
+The AI tool layer is deliberately allowlisted. Tools receive the authenticated
+server-derived user context and are responsible for role and ownership checks. The
+current implementation includes `get_my_loads`, which calls the existing load
+service and cannot be used to retrieve another user's records. The assistant does
+not perform mutations, run arbitrary SQL, make arbitrary network requests, or claim
+to have live GPS data.
+
+The retrieval and broader read-only tool set will be added only through the same
+controlled boundaries. Until those integrations are present, the AI endpoint should
+be understood as an authenticated assistant foundation rather than a complete
+autonomous logistics operator.
+
+## Security and data boundaries
+
+- Access tokens are short-lived and kept in frontend memory.
+- Refresh tokens are opaque, rotating, sent in an HttpOnly cookie, and stored only
+  as SHA-256 hashes in PostgreSQL.
+- Protected requests reload the active user from the database, so suspended accounts
+  cannot continue using an old role or status.
+- Resource ownership is derived from the authenticated user and is never accepted
+  from model output or client-controlled ownership fields.
+- Public registration cannot create administrator accounts.
+- Driver licence data and other sensitive fields are not exposed to the AI layer.
+- The AI tool registry rejects unknown tool names and invalid tool arguments.
+- Request logging excludes tokens, cookies, request bodies, and query values.
+- Malformed JSON and oversized request bodies receive client-safe error responses.
+- Redis is used for cache and rate-limit support; PostgreSQL remains the source of
+  truth for identity, marketplace records, and bookings.
 
 ## Local setup
 
-### Prerequisites
+### Requirements
 
-- Node.js `22.22.0` or later
+- Node.js `22.22.0` or newer, within the supported Node 22 range
 - Docker Desktop
 
-The project has been verified with Node.js `22.23.4`.
+### Start the local services
 
-### 1. Start PostgreSQL/PostGIS and Redis
+From the repository root:
 
 ```bash
 docker compose up -d
 ```
 
-MoveNet's PostgreSQL service is exposed on `localhost:5433` because `5432` is often
-already occupied by another local project. Redis remains on `localhost:6379`.
+PostgreSQL is exposed on `localhost:5433` and Redis on `localhost:6379`.
 
-### 2. Configure and start the backend
+### Configure and run the backend
 
 ```bash
 cd backend
 cp .env.example .env
-# Generate a local JWT secret and replace the placeholder in .env.
 openssl rand -hex 32
+# Replace JWT_ACCESS_TOKEN_SECRET in .env with the generated value.
 npm install
 npm run prisma:generate
 npm run prisma:deploy
@@ -199,9 +177,20 @@ npm run dev
 
 The API runs at `http://localhost:4000`.
 
-### 3. Start the frontend
+To enable the AI endpoint locally, set these values in `backend/.env`:
 
-Open another terminal:
+```dotenv
+OPENAI_ENABLED=true
+OPENAI_API_KEY=your-server-side-key
+OPENAI_MODEL=your-enabled-model
+```
+
+The key must remain server-side and must never be placed in the frontend environment
+or committed to the repository.
+
+### Configure and run the frontend
+
+In a second terminal:
 
 ```bash
 cd frontend
@@ -213,132 +202,95 @@ npm run dev
 
 The frontend runs at `http://localhost:5173`.
 
-## Local URLs
+## Useful local URLs
 
-| URL | Current purpose |
+| URL | Purpose |
 |---|---|
-| `http://localhost:5173/` | Public MoveNet landing page |
-| `http://localhost:5173/how-it-works` | Planned workflow and matching-decision page |
-| `http://localhost:5173/solutions/shippers` | Shipper solution direction page |
-| `http://localhost:5173/solutions/agencies` | Transport agency solution direction page |
-| `http://localhost:5173/about` | Project context and local-only contact preview |
-| `http://localhost:5173/login` | Sign-in screen |
-| `http://localhost:5173/register` | Shipper or transport-agency registration screen |
-| `http://localhost:5173/dashboard/shipper` | Protected shipper dashboard shell |
-| `http://localhost:5173/dashboard/agency` | Protected transport-agency dashboard shell |
-| `http://localhost:5173/dashboard/admin` | Protected administrator dashboard shell |
-| `http://localhost:4000/api/v1/health` | API health response |
-| `http://localhost:4000/api/v1/health/dependencies` | PostgreSQL/PostGIS and Redis health response |
-| `http://localhost:4000/api/v1/health/cache` | Process-local cache hit/miss/error metrics |
-| `GET http://localhost:4000/api/v1/notifications` | Current user's persisted notifications |
-| `GET http://localhost:4000/api/v1/admin/overview` | Admin-only platform overview |
-| `POST http://localhost:4000/api/v1/loads` | Authenticated shipper load creation |
-| `GET http://localhost:4000/api/v1/loads` | Authenticated shipper-owned load list |
-| `POST http://localhost:4000/api/v1/geospatial/geocode` | Authenticated geocode through the selected provider |
-| `POST http://localhost:4000/api/v1/geospatial/route-estimate` | Authenticated route estimate through the selected provider |
-| `GET http://localhost:4000/api/v1/geospatial/loads-nearby` | Agency-only PostGIS nearby-open-load lookup |
-| `POST http://localhost:4000/api/v1/matching/availability/:availabilityId/refresh` | Agency-only refresh of deterministic match records |
-| `POST http://localhost:4000/api/v1/offers` | Agency creates an offer for an active match |
-| `POST http://localhost:4000/api/v1/bookings/offers/:offerId/accept` | Shipper accepts an offer with an `Idempotency-Key` header |
+| `http://localhost:5173/` | Public landing page |
+| `http://localhost:5173/login` | Sign-in page |
+| `http://localhost:5173/register` | Registration page |
+| `http://localhost:5173/dashboard/shipper` | Shipper workspace |
+| `http://localhost:5173/dashboard/agency` | Agency workspace |
+| `http://localhost:5173/dashboard/admin` | Administrator workspace |
+| `http://localhost:4000/api/v1/health` | API health check |
+| `http://localhost:4000/api/v1/health/dependencies` | PostgreSQL and Redis health check |
+| `http://localhost:4000/api/v1/health/cache` | Cache metrics |
 
-## Verify the local environment
+## API overview
+
+The API base path is `/api/v1`. The full endpoint reference is available in
+[`docs/API_REFERENCE.md`](docs/API_REFERENCE.md).
+
+| Area | Example endpoints |
+|---|---|
+| Authentication | `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/me` |
+| Agency operations | `/agencies`, `/trucks`, `/drivers`, `/availability` |
+| Shipper operations | `/loads` |
+| Geospatial | `/geospatial/geocode`, `/geospatial/route-estimate`, `/geospatial/loads-nearby` |
+| Matching | `/matching/availability/:availabilityId`, `/matching/load/:loadId` |
+| Offers | `/offers`, `/offers/sent`, `/offers/received` |
+| Bookings | `/bookings`, `/bookings/:bookingId`, `/bookings/offers/:offerId/accept` |
+| Notifications | `/notifications` |
+| Administration | `/admin/overview`, `/admin/users`, `/admin/agencies`, `/admin/audit-logs` |
+| AI assistant | `/ai/chat` |
+
+All protected endpoints use `Authorization: Bearer <access-token>`. Booking
+acceptance also requires an `Idempotency-Key` header.
+
+## Testing and verification
+
+Run the basic checks from the repository root:
 
 ```bash
-curl http://localhost:4000/api/v1/health
-curl http://localhost:4000/api/v1/health/dependencies
-
 cd frontend
 npm run typecheck
 npm run build
 
 cd ../backend
 npm run typecheck
-npm run test:auth
-npm run test:agencies
-npm run test:trucks
-npm run test:drivers
-npm run test:availability
-npm run test:loads
-npm run test:geospatial
-npm run test:matching-engine
-npm run test:matching
-npm run test:bookings
-npm run test:cache
-npm run test:rate-limit
-npm run test:notifications
-npm run test:admin
-npm run test:reliability
 npm test
 npm run build
 ```
 
-The Stage 3 integration suite prepares and migrates a separate `movenet_test`
-database. It must never use the development `movenet` database for test cleanup.
+The backend contains focused unit tests and integration suites for authentication,
+marketplace resources, geospatial behavior, matching, bookings, caching, rate
+limiting, notifications, administration, reliability boundaries, and the AI module.
+Integration tests use a separate `movenet_test` database. They must not point test
+cleanup at the development database.
 
-## Project structure
+## Repository layout
 
 ```text
 .
-├── backend/                 # Express API and infrastructure integrations
-├── frontend/
-│   └── src/
-│       ├── components/      # Reusable UI and layout components
-│       ├── features/auth/   # Auth API calls, types, and protected routes
-│       ├── app/providers/   # React authentication state provider
-│       ├── pages/           # Public and authentication-screen routes
-│       └── styles/          # Tailwind design tokens and global styles
+├── backend/                 # Express API, domain modules, integrations, and tests
+├── frontend/                # React application and user-facing workflows
+├── docs/                    # API, deployment, AI, and portfolio documentation
+├── postman/                 # Postman collections
 ├── docker-compose.yml       # Local PostgreSQL/PostGIS and Redis services
-├── EXPLANATION.md           # Living technical explanation and interview notes
-└── PLANNING.md              # Roadmap, architecture plan, and implementation status
+├── EXPLANATION.md           # Technical explanations and interview notes
+└── PLANNING.md              # Broader design notes and implementation decisions
 ```
 
-## Important implementation boundaries
+Within the backend, the main feature modules include authentication, agencies,
+trucks, drivers, availability, loads, geospatial operations, matching, offers,
+bookings, notifications, administration, and AI.
 
-- Login and registration call the real local API. Passwords are sent only over the
-  configured API request, never saved in browser storage, and never logged by the
-  application.
-- Dashboard routes are protected in the browser for user experience. The Express API
-  remains the authorization authority and verifies the current account state from the
-  database on protected requests.
-- Shipper and agency dashboards display read-only records from their authorized APIs.
-  Creation and editing remain API-first in the current build; dashboard forms and
-  matching workflows are not yet implemented.
-- The About-page contact experience is a **local preview**: it does not send or store
-  a message.
-- Public workflow and solution pages describe planned functionality, not live
-  marketplace activity or results.
-- Public registration supports only shipper and agency roles. Administrator accounts
-  have no public registration path.
-- Access tokens are short-lived and kept only in React memory. A separate opaque,
-  rotating refresh token is sent in an HttpOnly, `SameSite=Lax` cookie and stored only
-  as a hash in PostgreSQL.
-- Agency-profile, truck, driver, availability, load, match, offer, booking, notification,
-  and administration access
-  is role- and resource-scoped in the API. Dashboard creation and booking controls are
-  still API-first rather than complete frontend workflows.
-- PostgreSQL is the booking source of truth. A booking acceptance transaction uses an
-  idempotency key, conditional state changes, and durable shipment events; Redis has no
-  authority over booking outcomes.
-- Default map output is deterministic mock data and explicitly identified as such. A
-  Google Maps key is required before any real provider responses can be used.
-- Public registration cannot create administrators. Bootstrap an administrator only via
-  the controlled operator command `npm run admin:promote -- user@example.com`, then
-  sign in again. The promotion is written to the audit log.
+## Development notes
 
-## Documentation
+- The default local map configuration is intended for development and is explicitly
+  marked when output is mock or provider-generated.
+- A production deployment requires its own secrets, restricted provider keys,
+  migration process, frontend SPA rewrites, monitoring, and release verification.
+- Marketplace records, user identity, and booking outcomes are authoritative in
+  PostgreSQL.
+- Redis outages do not change booking truth. Cache and rate-limit behavior has
+  deliberate fallback handling.
 
-- [Technical explanation and interview notes](EXPLANATION.md)
-- [Development plan and architecture roadmap](PLANNING.md)
-- [Deployment guide](docs/DEPLOYMENT.md)
-- [Portfolio case study](docs/PORTFOLIO_CASE_STUDY.md)
+## Further documentation
+
 - [API reference](docs/API_REFERENCE.md)
-- [Postman API collection](postman/MoveNet%20Authentication.postman_collection.json)
-
-## Notes
-
-- Values in `docker-compose.yml` and `.env.example` are for local development only.
-- Local `.env` files, `node_modules`, build output, and the private LinkedIn posting
-  plan are excluded from Git.
-- Deployment is not complete. A future hosted frontend must include an SPA rewrite so
-  direct visits to every React route—including public pages, authentication pages,
-  and protected dashboard shells—resolve to the React application.
+- [AI assistant development notes](docs/AI_ROADMAP.md)
+- [Deployment guide](docs/DEPLOYMENT.md)
+- [Technical explanation](EXPLANATION.md)
+- [Portfolio case study](docs/PORTFOLIO_CASE_STUDY.md)
+- [Postman collection](postman/MoveNet%20Authentication.postman_collection.json)

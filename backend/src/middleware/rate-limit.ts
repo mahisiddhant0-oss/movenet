@@ -80,3 +80,9 @@ export const apiRateLimiter = createRateLimiter({
   maxRequests: env.RATE_LIMIT_API_MAX,
   windowSeconds: env.RATE_LIMIT_API_WINDOW_SECONDS
 });
+
+export const aiRateLimiter = createRateLimiter({
+  bucket: "ai",
+  maxRequests: env.AI_RATE_LIMIT_MAX,
+  windowSeconds: env.AI_RATE_LIMIT_WINDOW_SECONDS
+});

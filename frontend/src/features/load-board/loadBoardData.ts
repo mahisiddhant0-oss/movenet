@@ -7,6 +7,7 @@ export type MarketplaceShipment = {
   declaredValue: number;
   deliveryDate?: string | null;
   delivery: { city: string; state: string };
+  deliveryCoordinates?: { latitude: number; longitude: number } | null;
   dimensions: string | null;
   distanceKm: number;
   estimatedDuration: string;
@@ -15,6 +16,7 @@ export type MarketplaceShipment = {
   material: string;
   offeredPrice: number;
   pickup: { city: string; state: string };
+  pickupCoordinates?: { latitude: number; longitude: number } | null;
   pickupDate: string;
   postedAgo: string;
   shipperName: string;

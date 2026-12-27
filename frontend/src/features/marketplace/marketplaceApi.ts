@@ -12,10 +12,20 @@ export type LoadSummary = {
   cargoDescription: string;
   createdAt: string;
   deliveryLabel: string;
+  deliveryAddressLine: string | null;
+  deliveryCity: string | null;
+  deliveryCoordinates: { latitude: number; longitude: number } | null;
+  deliveryPincode: string | null;
+  deliveryState: string | null;
   deliveryWindowEnd: string;
   deliveryWindowStart: string;
   id: string;
   pickupLabel: string;
+  pickupAddressLine: string | null;
+  pickupCity: string | null;
+  pickupCoordinates: { latitude: number; longitude: number } | null;
+  pickupPincode: string | null;
+  pickupState: string | null;
   pickupWindowEnd: string;
   pickupWindowStart: string;
   quotedBudgetPaise: number | null;
@@ -29,9 +39,19 @@ export type CreateLoadRequest = {
   cargoCategory: "general" | "perishable" | "liquid" | "hazardous" | "oversized";
   cargoDescription: string;
   deliveryLabel: string;
+  deliveryAddressLine: string;
+  deliveryCity: string;
+  deliveryCoordinates: { latitude: number; longitude: number };
+  deliveryPincode: string;
+  deliveryState: string;
   deliveryWindowEnd: string;
   deliveryWindowStart: string;
   pickupLabel: string;
+  pickupAddressLine: string;
+  pickupCity: string;
+  pickupCoordinates: { latitude: number; longitude: number };
+  pickupPincode: string;
+  pickupState: string;
   pickupWindowEnd: string;
   pickupWindowStart: string;
   quotedBudgetPaise: number;
@@ -67,6 +87,21 @@ export type CreateMarketplaceBidRequest = {
   proposedPricePaise: number;
   truckRegistration: string;
   truckType: string;
+};
+
+export type GeocodedLocation = {
+  coordinates: { latitude: number; longitude: number };
+  isMock: boolean;
+  label: string;
+  provider: "google" | "openstreetmap" | "mock";
+};
+
+export type RouteEstimate = {
+  distanceMeters: number;
+  durationSeconds: number;
+  geometry: Array<{ latitude: number; longitude: number }>;
+  isMock: boolean;
+  provider: "google" | "openstreetmap" | "mock";
 };
 
 export type AgencyProfile = {
@@ -149,6 +184,20 @@ export const getMyMarketplaceBids = (accessToken: string): Promise<{ bids: Marke
 
 export const getReceivedMarketplaceBids = (accessToken: string): Promise<{ bids: MarketplaceBidSummary[]; pagination: Pagination }> =>
   authenticatedApiRequest(accessToken, "/marketplace-bids/received?page=1&pageSize=100");
+
+export const geocodeLocation = (accessToken: string, label: string): Promise<{ location: GeocodedLocation }> =>
+  authenticatedApiRequest(accessToken, "/geospatial/geocode", {
+    body: JSON.stringify({ label }),
+    headers: { "Content-Type": "application/json" },
+    method: "POST"
+  });
+
+export const getDrivingRoute = (accessToken: string, origin: { latitude: number; longitude: number }, destination: { latitude: number; longitude: number }): Promise<{ route: RouteEstimate }> =>
+  authenticatedApiRequest(accessToken, "/geospatial/route-estimate", {
+    body: JSON.stringify({ origin, destination }),
+    headers: { "Content-Type": "application/json" },
+    method: "POST"
+  });
 
 export const rejectMarketplaceBid = (accessToken: string, bidId: string): Promise<void> =>
   authenticatedApiRequest(accessToken, `/marketplace-bids/${bidId}/reject`, { method: "PATCH" });

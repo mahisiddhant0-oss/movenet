@@ -9,8 +9,16 @@ export type CreateLoadInput = {
   quotedBudgetPaise?: number | undefined;
   requiredCapacityKg: number;
   pickupLabel: string;
+  pickupCity: string;
+  pickupState: string;
+  pickupAddressLine: string;
+  pickupPincode: string;
   pickupCoordinates?: Coordinates | undefined;
   deliveryLabel: string;
+  deliveryCity: string;
+  deliveryState: string;
+  deliveryAddressLine: string;
+  deliveryPincode: string;
   deliveryCoordinates?: Coordinates | undefined;
   pickupWindowStart: Date;
   pickupWindowEnd: Date;
@@ -25,8 +33,16 @@ export type UpdateLoadInput = {
   quotedBudgetPaise?: number | null | undefined;
   requiredCapacityKg?: number | undefined;
   pickupLabel?: string | undefined;
+  pickupCity?: string | undefined;
+  pickupState?: string | undefined;
+  pickupAddressLine?: string | undefined;
+  pickupPincode?: string | undefined;
   pickupCoordinates?: Coordinates | undefined;
   deliveryLabel?: string | undefined;
+  deliveryCity?: string | undefined;
+  deliveryState?: string | undefined;
+  deliveryAddressLine?: string | undefined;
+  deliveryPincode?: string | undefined;
   deliveryCoordinates?: Coordinates | undefined;
   pickupWindowStart?: Date | undefined;
   pickupWindowEnd?: Date | undefined;
@@ -45,7 +61,15 @@ export type LoadSummary = Pick<
   | "quotedBudgetPaise"
   | "requiredCapacityKg"
   | "pickupLabel"
+  | "pickupCity"
+  | "pickupState"
+  | "pickupAddressLine"
+  | "pickupPincode"
   | "deliveryLabel"
+  | "deliveryCity"
+  | "deliveryState"
+  | "deliveryAddressLine"
+  | "deliveryPincode"
   | "pickupWindowStart"
   | "pickupWindowEnd"
   | "deliveryWindowStart"
@@ -71,11 +95,19 @@ export const toLoadSummary = (load: Load): LoadSummary => ({
   quotedBudgetPaise: load.quotedBudgetPaise,
   requiredCapacityKg: load.requiredCapacityKg,
   pickupLabel: load.pickupLabel,
+  pickupCity: load.pickupCity,
+  pickupState: load.pickupState,
+  pickupAddressLine: load.pickupAddressLine,
+  pickupPincode: load.pickupPincode,
   pickupCoordinates:
     decimalToNumber(load.pickupLatitude) === null || decimalToNumber(load.pickupLongitude) === null
       ? null
       : { latitude: decimalToNumber(load.pickupLatitude)!, longitude: decimalToNumber(load.pickupLongitude)! },
   deliveryLabel: load.deliveryLabel,
+  deliveryCity: load.deliveryCity,
+  deliveryState: load.deliveryState,
+  deliveryAddressLine: load.deliveryAddressLine,
+  deliveryPincode: load.deliveryPincode,
   deliveryCoordinates:
     decimalToNumber(load.deliveryLatitude) === null || decimalToNumber(load.deliveryLongitude) === null
       ? null

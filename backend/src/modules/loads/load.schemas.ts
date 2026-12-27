@@ -7,13 +7,18 @@ const text = (field: string, maximum: number) => z.string().trim().min(2, `${fie
 const dateTime = z.string().datetime({ offset: true }).transform((value) => new Date(value));
 const coordinate = z.object({ latitude: z.number().finite().min(-90).max(90), longitude: z.number().finite().min(-180).max(180) }).strict();
 const optionalCoordinate = coordinate.optional();
+const indianPincode = z.string().trim().regex(/^\d{6}$/, "Enter a valid six-digit Indian PIN code.");
 const loadFieldsSchema = z.object({
   title: text("Title", 160), cargoDescription: text("Cargo description", 1000),
   cargoCategory: z.enum(["general", "perishable", "liquid", "hazardous", "oversized"]).default("general").transform((value) => value.toUpperCase() as import("../../generated/prisma/client.js").CargoCategory),
   quotedBudgetPaise: z.number().int().positive().max(2_000_000_000).optional(),
   requiredCapacityKg: z.number().int().positive().max(100000),
   pickupLabel: text("Pickup location", 160), pickupCoordinates: optionalCoordinate,
+  pickupCity: text("Pickup city", 100), pickupState: text("Pickup state", 100), pickupAddressLine: text("Pickup address", 255),
+  pickupPincode: indianPincode,
   deliveryLabel: text("Delivery location", 160), deliveryCoordinates: optionalCoordinate,
+  deliveryCity: text("Drop-off city", 100), deliveryState: text("Drop-off state", 100), deliveryAddressLine: text("Drop-off address", 255),
+  deliveryPincode: indianPincode,
   pickupWindowStart: dateTime, pickupWindowEnd: dateTime, deliveryWindowStart: dateTime, deliveryWindowEnd: dateTime
 }).strict();
 const createSchema = loadFieldsSchema.superRefine((value, context) => {

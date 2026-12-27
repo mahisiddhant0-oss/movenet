@@ -35,6 +35,7 @@ import {
 } from "../features/load-board/loadBoardData";
 import {
   createMarketplaceBid,
+  geocodeLocation,
   getMyMarketplaceBids,
   getMarketplaceLoads,
   getMyLoads,
@@ -70,6 +71,7 @@ const marketplaceShipmentFromLoad = (load: LoadSummary): MarketplaceShipment => 
   bidCount: 0,
   declaredValue: 0,
   delivery: locationFromLabel(load.deliveryLabel),
+  deliveryCoordinates: load.deliveryCoordinates,
   deliveryDate: formatLoadDate(load.deliveryWindowStart),
   dimensions: null,
   distanceKm: 0,
@@ -79,6 +81,7 @@ const marketplaceShipmentFromLoad = (load: LoadSummary): MarketplaceShipment => 
   material: load.cargoDescription,
   offeredPrice: (load.quotedBudgetPaise ?? 0) / 100,
   pickup: locationFromLabel(load.pickupLabel),
+  pickupCoordinates: load.pickupCoordinates,
   pickupDate: formatLoadDate(load.pickupWindowStart),
   postedAgo: postedAgo(load.createdAt),
   shipperName: "MoveNet shipper",
@@ -233,26 +236,41 @@ const ShipmentCard = ({
   );
 };
 
-const RouteMap = ({ shipment }: { shipment: MarketplaceShipment }) => (
-  <div className="relative h-64 overflow-hidden rounded-2xl border border-movenet-border bg-[#eef1e9]">
-    <div className="absolute inset-0 opacity-70" style={{ backgroundImage: "linear-gradient(35deg, transparent 46%, rgba(120,133,119,.2) 47%, rgba(120,133,119,.2) 48%, transparent 49%), linear-gradient(145deg, transparent 46%, rgba(120,133,119,.16) 47%, rgba(120,133,119,.16) 48%, transparent 49%)", backgroundSize: "72px 72px" }} />
-    <svg aria-label={`Route from ${shipment.pickup.city} to ${shipment.delivery.city}`} className="absolute inset-0 h-full w-full" role="img" viewBox="0 0 600 260">
-      <path d="M92 198 C 178 182, 202 112, 304 128 S 420 70, 510 54" fill="none" stroke="#ffffff" strokeLinecap="round" strokeWidth="12" />
-      <path d="M92 198 C 178 182, 202 112, 304 128 S 420 70, 510 54" fill="none" stroke="#f15a24" strokeLinecap="round" strokeWidth="6" />
-      <circle cx="92" cy="198" fill="#ffffff" r="11" stroke="#168a55" strokeWidth="6" />
-      <circle cx="510" cy="54" fill="#ffffff" r="11" stroke="#f15a24" strokeWidth="6" />
-    </svg>
-    <span className="absolute bottom-5 left-5 rounded-lg border border-movenet-border bg-white px-3 py-2 text-xs font-extrabold text-movenet-text shadow-md">
-      {shipment.pickup.city}
-    </span>
-    <span className="absolute right-5 top-5 rounded-lg border border-movenet-border bg-white px-3 py-2 text-xs font-extrabold text-movenet-text shadow-md">
-      {shipment.delivery.city}
-    </span>
-    <span className="absolute bottom-4 right-4 rounded-lg bg-movenet-forest px-3 py-2 text-xs font-bold text-white shadow-md">
-      {shipment.distanceKm} km · {shipment.estimatedDuration}
-    </span>
-  </div>
-);
+const RouteMap = ({ accessToken, shipment }: { accessToken: string | null; shipment: MarketplaceShipment }) => {
+  const [coordinates, setCoordinates] = useState<{ pickup: { latitude: number; longitude: number }; delivery: { latitude: number; longitude: number } } | null>(null);
+  useEffect(() => {
+    if (!accessToken) return;
+    let active = true;
+    if (shipment.pickupCoordinates && shipment.deliveryCoordinates) {
+      setCoordinates({ pickup: shipment.pickupCoordinates, delivery: shipment.deliveryCoordinates });
+      return () => { active = false; };
+    }
+    void Promise.all([
+      geocodeLocation(accessToken, `${shipment.pickup.city}, ${shipment.pickup.state}, India`),
+      geocodeLocation(accessToken, `${shipment.delivery.city}, ${shipment.delivery.state}, India`)
+    ]).then(([pickup, delivery]) => {
+      if (active) setCoordinates({ pickup: pickup.location.coordinates, delivery: delivery.location.coordinates });
+    }).catch(() => { if (active) setCoordinates(null); });
+    return () => { active = false; };
+  }, [accessToken, shipment.delivery.city, shipment.delivery.state, shipment.deliveryCoordinates, shipment.pickup.city, shipment.pickup.state, shipment.pickupCoordinates]);
+
+  const mapSource = coordinates ? (() => {
+    const padding = 0.18;
+    const west = Math.min(coordinates.pickup.longitude, coordinates.delivery.longitude) - padding;
+    const east = Math.max(coordinates.pickup.longitude, coordinates.delivery.longitude) + padding;
+    const south = Math.min(coordinates.pickup.latitude, coordinates.delivery.latitude) - padding;
+    const north = Math.max(coordinates.pickup.latitude, coordinates.delivery.latitude) + padding;
+    return `https://www.openstreetmap.org/export/embed.html?bbox=${encodeURIComponent(`${west},${south},${east},${north}`)}&layer=mapnik`;
+  })() : null;
+
+  return <div className="relative h-64 overflow-hidden rounded-2xl border border-movenet-border bg-[#eef1e9]">
+    {mapSource ? <iframe aria-label={`OpenStreetMap preview from ${shipment.pickup.city} to ${shipment.delivery.city}`} className="absolute inset-0 h-full w-full border-0" loading="lazy" src={mapSource} title="OpenStreetMap route preview" /> : <div className="absolute inset-0 animate-pulse bg-[linear-gradient(35deg,transparent_46%,rgba(120,133,119,.12)_47%,rgba(120,133,119,.12)_48%,transparent_49%)] bg-[length:72px_72px]" />}
+    <span className="absolute bottom-5 left-5 rounded-lg border border-movenet-border bg-white px-3 py-2 text-xs font-extrabold text-movenet-text shadow-md">{shipment.pickup.city}</span>
+    <span className="absolute right-5 top-5 rounded-lg border border-movenet-border bg-white px-3 py-2 text-xs font-extrabold text-movenet-text shadow-md">{shipment.delivery.city}</span>
+    <span className="absolute bottom-4 right-4 rounded-lg bg-movenet-forest px-3 py-2 text-xs font-bold text-white shadow-md">{coordinates ? "Live map preview" : "Loading map…"}</span>
+    <a className="absolute bottom-1 left-2 text-[10px] text-slate-600 underline" href="https://www.openstreetmap.org/copyright" rel="noreferrer" target="_blank">© OpenStreetMap contributors</a>
+  </div>;
+};
 
 const FleetEligibility = ({ shipment }: { shipment: MarketplaceShipment }) => (
   <div className="space-y-2">
@@ -594,7 +612,7 @@ export const LoadBoardPage = ({ role }: LoadBoardPageProps) => {
 
           {selectedShipment ? (
             <aside className="space-y-4 2xl:sticky 2xl:top-24 2xl:self-start">
-              <RouteMap shipment={selectedShipment} />
+              <RouteMap accessToken={accessToken} shipment={selectedShipment} />
               <section className="rounded-2xl border border-movenet-border bg-white p-5 shadow-sm sm:p-6">
                 <div className="flex items-start justify-between gap-4">
                   <div>

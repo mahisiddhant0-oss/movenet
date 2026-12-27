@@ -3,10 +3,11 @@ import { env } from "../../config/env.js";
 import { getJsonCache, setJsonCache } from "../redis/cache.js";
 import { googleMapsAdapter } from "./google-maps.adapter.js";
 import { mockMapsAdapter } from "./mock-maps.adapter.js";
+import { openStreetMapAdapter } from "./openstreetmap.adapter.js";
 import type { Coordinates, GeocodedLocation, MapsAdapter, RouteEstimate } from "./maps.types.js";
 
 const adapter = (): MapsAdapter =>
-  env.MAPS_PROVIDER === "google" ? googleMapsAdapter : mockMapsAdapter;
+  env.MAPS_PROVIDER === "google" ? googleMapsAdapter : env.MAPS_PROVIDER === "openstreetmap" ? openStreetMapAdapter : mockMapsAdapter;
 
 const cacheKey = (kind: string, value: unknown): string =>
   `movenet:maps:${kind}:${createHash("sha256")

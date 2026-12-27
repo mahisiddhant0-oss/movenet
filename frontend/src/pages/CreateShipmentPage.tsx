@@ -9,7 +9,6 @@ import {
   IndianRupee,
   LayoutDashboard,
   Mail,
-  MapPin,
   PackageCheck,
   Phone,
   Plus,
@@ -19,6 +18,10 @@ import {
   Trash2,
   Truck,
 } from "lucide-react";
+import L from "leaflet";
+import { cities } from "indian-cities-json";
+import { MapContainer, Marker, Polyline, TileLayer, useMap, useMapEvents } from "react-leaflet";
+import "leaflet/dist/leaflet.css";
 import {
   type ChangeEvent,
   type FormEvent,
@@ -35,7 +38,7 @@ import {
   type DashboardNavigationItem
 } from "../components/layout/DashboardShell";
 import { formatInr } from "../features/load-board/loadBoardData";
-import { createLoad } from "../features/marketplace/marketplaceApi";
+import { createLoad, getDrivingRoute, type RouteEstimate } from "../features/marketplace/marketplaceApi";
 import {
   clearShipmentDraft,
   emptyShipmentDraft,
@@ -102,6 +105,63 @@ const SummaryRow = ({ label, value }: { label: string; value: string }) => (
 const formatDraftMoney = (value: string): string =>
   Number(value) > 0 ? formatInr(Number(value)) : "Not provided";
 
+const indianStates = [...new Set(cities.map((city) => city.state))].sort((left, right) => left.localeCompare(right));
+const pinIcon = L.divIcon({ className: "movenet-map-pin", html: '<span style="font-size:30px;line-height:30px">📍</span>', iconAnchor: [15, 30] });
+
+const PinDrop = ({ onChange, value }: { onChange: (latitude: number, longitude: number) => void; value: { latitude: number; longitude: number } | null }) => {
+  const map = useMap();
+  useMapEvents({ click: (event) => onChange(event.latlng.lat, event.latlng.lng) });
+  useEffect(() => { if (value) map.flyTo([value.latitude, value.longitude], Math.max(map.getZoom(), 12), { duration: 0.5 }); }, [map, value]);
+  return value ? <Marker draggable eventHandlers={{ dragend: (event) => { const point = event.target.getLatLng(); onChange(point.lat, point.lng); } }} icon={pinIcon} position={[value.latitude, value.longitude]} /> : null;
+};
+
+const LocationPicker = ({ label, onChange, value }: { label: string; onChange: (latitude: number, longitude: number) => void; value: { latitude: number; longitude: number } | null }) => (
+  <div className="overflow-hidden rounded-xl border border-movenet-border">
+    <div className="flex items-center justify-between bg-movenet-surface px-4 py-2"><p className="text-xs font-extrabold text-movenet-text">{label}</p><p className="text-[11px] text-movenet-muted">Click or drag the pin</p></div>
+    <MapContainer center={[22.9734, 78.6569]} className="h-64 w-full" scrollWheelZoom zoom={5}>
+      <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+      <PinDrop onChange={onChange} value={value} />
+    </MapContainer>
+  </div>
+);
+
+const RouteBounds = ({ points }: { points: Array<{ latitude: number; longitude: number }> }) => {
+  const map = useMap();
+  useEffect(() => { if (points.length > 1) map.fitBounds(points.map((point) => [point.latitude, point.longitude]), { padding: [22, 22] }); }, [map, points]);
+  return null;
+};
+
+const formatRouteDuration = (seconds: number): string => {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.max(1, Math.round((seconds % 3600) / 60));
+  return hours ? `${hours} hr ${minutes} min` : `${minutes} min`;
+};
+
+const DrivingRoutePreview = ({ accessToken, dropoff, pickup }: { accessToken: string | null; dropoff: { latitude: number; longitude: number } | null; pickup: { latitude: number; longitude: number } | null }) => {
+  const [route, setRoute] = useState<RouteEstimate | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!accessToken || !pickup || !dropoff) { setRoute(null); return; }
+    let active = true;
+    void getDrivingRoute(accessToken, pickup, dropoff).then((result) => { if (active) { setRoute(result.route); setError(null); } }).catch(() => { if (active) { setRoute(null); setError("Route estimate is temporarily unavailable."); } });
+    return () => { active = false; };
+  }, [accessToken, dropoff, pickup]);
+  const center: [number, number] = pickup ? [pickup.latitude, pickup.longitude] : [22.9734, 78.6569];
+  const routePoints = route?.geometry ?? [];
+  return <div className="relative h-52 overflow-hidden bg-[#eef1e9]">
+    <MapContainer center={center} className="h-full w-full" dragging={false} scrollWheelZoom={false} zoom={pickup ? 9 : 5} zoomControl={false}>
+      <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+      <RouteBounds points={routePoints} />
+      {routePoints.length > 1 ? <Polyline pathOptions={{ color: "#f15a24", weight: 5 }} positions={routePoints.map((point): [number, number] => [point.latitude, point.longitude])} /> : null}
+      {pickup ? <Marker icon={pinIcon} position={[pickup.latitude, pickup.longitude]} /> : null}
+      {dropoff ? <Marker icon={pinIcon} position={[dropoff.latitude, dropoff.longitude]} /> : null}
+    </MapContainer>
+    <span className="absolute bottom-3 right-3 rounded-lg bg-movenet-forest px-3 py-2 text-xs font-bold text-white shadow-md">{route ? `${(route.distanceMeters / 1000).toFixed(1)} km · ${formatRouteDuration(route.durationSeconds)}` : error ?? "Drop both pins to calculate route"}</span>
+  </div>;
+};
+
+const fullAddress = (addressLine: string, city: string, state: string, pincode: string): string => [addressLine, city, state, pincode].filter(Boolean).join(", ");
+
 const toWindowIso = (date: string, time: string, hoursAfter = 0): string => {
   const value = new Date(`${date}T${time || "09:00"}:00`);
   value.setHours(value.getHours() + hoursAfter);
@@ -121,15 +181,16 @@ const validateStep = (step: WizardStep, draft: ShipmentDraft): FieldErrors => {
   const errors: FieldErrors = {};
 
   if (step === 1) {
-    if (!draft.pickupLocation.trim()) errors.pickupLocation = "Enter a pickup location.";
-    if (!draft.dropoffLocation.trim()) errors.dropoffLocation = "Enter a drop-off location.";
-    if (
-      draft.pickupLocation.trim() &&
-      draft.dropoffLocation.trim() &&
-      draft.pickupLocation.trim().toLowerCase() === draft.dropoffLocation.trim().toLowerCase()
-    ) {
-      errors.dropoffLocation = "Pickup and drop-off locations must be different.";
-    }
+    if (!draft.pickupState) errors.pickupState = "Select the pickup state.";
+    if (!draft.pickupCity) errors.pickupCity = "Select the pickup city.";
+    if (!draft.pickupAddressLine.trim()) errors.pickupAddressLine = "Enter the pickup address line.";
+    if (!/^\d{6}$/.test(draft.pickupPincode)) errors.pickupPincode = "Enter a valid six-digit Indian PIN code.";
+    if (!draft.pickupLatitude || !draft.pickupLongitude) errors.pickupPin = "Drop the pickup pin on the map.";
+    if (!draft.dropoffState) errors.dropoffState = "Select the drop-off state.";
+    if (!draft.dropoffCity) errors.dropoffCity = "Select the drop-off city.";
+    if (!draft.dropoffAddressLine.trim()) errors.dropoffAddressLine = "Enter the drop-off address line.";
+    if (!/^\d{6}$/.test(draft.dropoffPincode)) errors.dropoffPincode = "Enter a valid six-digit Indian PIN code.";
+    if (!draft.dropoffLatitude || !draft.dropoffLongitude) errors.dropoffPin = "Drop the drop-off pin on the map.";
     if (!draft.pickupDate) errors.pickupDate = "Select a pickup date.";
     if (!draft.pickupTime) errors.pickupTime = "Select a pickup time.";
     if (draft.deliveryDate && draft.pickupDate && draft.deliveryDate < draft.pickupDate) {
@@ -310,18 +371,30 @@ export const CreateShipmentPage = () => {
       const pickupStart = toWindowIso(draft.pickupDate, draft.pickupTime);
       const deliveryDate = draft.deliveryDate || draft.pickupDate;
       const deliveryStart = toWindowIso(deliveryDate, "18:00", draft.deliveryDate ? 0 : 24);
+      const pickupLabel = fullAddress(draft.pickupAddressLine, draft.pickupCity, draft.pickupState, draft.pickupPincode);
+      const deliveryLabel = fullAddress(draft.dropoffAddressLine, draft.dropoffCity, draft.dropoffState, draft.dropoffPincode);
       const result = await createLoad(accessToken, {
         cargoCategory: cargoCategoryFor(draft),
         cargoDescription: draft.materialDescription.trim(),
-        deliveryLabel: draft.dropoffLocation.trim(),
+        deliveryAddressLine: draft.dropoffAddressLine.trim(),
+        deliveryCity: draft.dropoffCity,
+        deliveryCoordinates: { latitude: Number(draft.dropoffLatitude), longitude: Number(draft.dropoffLongitude) },
+        deliveryLabel,
+        deliveryPincode: draft.dropoffPincode,
+        deliveryState: draft.dropoffState,
         deliveryWindowEnd: toWindowIso(deliveryDate, "18:00", draft.deliveryDate ? 2 : 26),
         deliveryWindowStart: deliveryStart,
-        pickupLabel: draft.pickupLocation.trim(),
+        pickupAddressLine: draft.pickupAddressLine.trim(),
+        pickupCity: draft.pickupCity,
+        pickupCoordinates: { latitude: Number(draft.pickupLatitude), longitude: Number(draft.pickupLongitude) },
+        pickupLabel,
+        pickupPincode: draft.pickupPincode,
+        pickupState: draft.pickupState,
         pickupWindowEnd: toWindowIso(draft.pickupDate, draft.pickupTime, 2),
         pickupWindowStart: pickupStart,
         quotedBudgetPaise: Math.round(Number(draft.offeredPrice) * 100),
         requiredCapacityKg: Math.round(Number(draft.weight) * (draft.weightUnit === "tonnes" ? 1000 : 1)),
-        title: `${draft.pickupLocation.trim()} to ${draft.dropoffLocation.trim()}`
+        title: `${draft.pickupCity} to ${draft.dropoffCity}`
       });
       clearShipmentDraft();
       setPublishedShipmentId(result.load.id);
@@ -392,14 +465,18 @@ export const CreateShipmentPage = () => {
             <div>
               <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-movenet-emerald">Step 1 of 4</p>
               <h2 className="mt-2 text-2xl font-extrabold tracking-[-0.03em] text-movenet-text">Route and schedule</h2>
-              <p className="mt-2 text-sm text-movenet-muted">Tell agencies where and when the cargo needs to move.</p>
+              <p className="mt-2 text-sm text-movenet-muted">Enter both addresses, then click the map to drop an exact pickup and drop-off pin.</p>
               <div className="mt-7 grid gap-5 sm:grid-cols-2">
-                <Field error={errors.pickupLocation} label="Pickup location" required>
-                  <div className="relative"><MapPin className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-movenet-success" /><input className={`${inputClass} pl-11`} onChange={inputHandler("pickupLocation")} placeholder="Dehradun, Uttarakhand" value={draft.pickupLocation} /></div>
-                </Field>
-                <Field error={errors.dropoffLocation} label="Drop-off location" required>
-                  <div className="relative"><MapPin className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-movenet-emerald" /><input className={`${inputClass} pl-11`} onChange={inputHandler("dropoffLocation")} placeholder="Delhi NCR" value={draft.dropoffLocation} /></div>
-                </Field>
+                <Field error={errors.pickupState} label="Pickup state" required><select className={inputClass} onChange={(event) => { updateField("pickupState", event.target.value); updateField("pickupCity", ""); }} value={draft.pickupState}><option value="">Select state / UT</option>{indianStates.map((state) => <option key={state}>{state}</option>)}</select></Field>
+                <Field error={errors.dropoffState} label="Drop-off state" required><select className={inputClass} onChange={(event) => { updateField("dropoffState", event.target.value); updateField("dropoffCity", ""); }} value={draft.dropoffState}><option value="">Select state / UT</option>{indianStates.map((state) => <option key={state}>{state}</option>)}</select></Field>
+                <Field error={errors.pickupCity} label="Pickup city" required><select className={inputClass} disabled={!draft.pickupState} onChange={inputHandler("pickupCity")} value={draft.pickupCity}><option value="">Select city</option>{cities.filter((city) => city.state === draft.pickupState).map((city) => <option key={city.id}>{city.name}</option>)}</select></Field>
+                <Field error={errors.dropoffCity} label="Drop-off city" required><select className={inputClass} disabled={!draft.dropoffState} onChange={inputHandler("dropoffCity")} value={draft.dropoffCity}><option value="">Select city</option>{cities.filter((city) => city.state === draft.dropoffState).map((city) => <option key={city.id}>{city.name}</option>)}</select></Field>
+                <Field error={errors.pickupAddressLine} label="Pickup address line" required><input className={inputClass} onChange={inputHandler("pickupAddressLine")} placeholder="Building, street, locality" value={draft.pickupAddressLine} /></Field>
+                <Field error={errors.dropoffAddressLine} label="Drop-off address line" required><input className={inputClass} onChange={inputHandler("dropoffAddressLine")} placeholder="Building, street, locality" value={draft.dropoffAddressLine} /></Field>
+                <Field error={errors.pickupPincode} label="Pickup PIN code" required><input className={inputClass} inputMode="numeric" maxLength={6} onChange={inputHandler("pickupPincode")} placeholder="248001" value={draft.pickupPincode} /></Field>
+                <Field error={errors.dropoffPincode} label="Drop-off PIN code" required><input className={inputClass} inputMode="numeric" maxLength={6} onChange={inputHandler("dropoffPincode")} placeholder="110001" value={draft.dropoffPincode} /></Field>
+                <div className="sm:col-span-2"><LocationPicker label="Drop pickup pin" onChange={(latitude, longitude) => { updateField("pickupLatitude", String(latitude)); updateField("pickupLongitude", String(longitude)); }} value={draft.pickupLatitude && draft.pickupLongitude ? { latitude: Number(draft.pickupLatitude), longitude: Number(draft.pickupLongitude) } : null} />{errors.pickupPin ? <p className="mt-2 text-xs font-semibold text-red-700">{errors.pickupPin}</p> : null}</div>
+                <div className="sm:col-span-2"><LocationPicker label="Drop drop-off pin" onChange={(latitude, longitude) => { updateField("dropoffLatitude", String(latitude)); updateField("dropoffLongitude", String(longitude)); }} value={draft.dropoffLatitude && draft.dropoffLongitude ? { latitude: Number(draft.dropoffLatitude), longitude: Number(draft.dropoffLongitude) } : null} />{errors.dropoffPin ? <p className="mt-2 text-xs font-semibold text-red-700">{errors.dropoffPin}</p> : null}</div>
                 <Field error={errors.pickupDate} label="Pickup date" required><input className={inputClass} onChange={inputHandler("pickupDate")} type="date" value={draft.pickupDate} /></Field>
                 <Field error={errors.pickupTime} label="Pickup time" required><input className={inputClass} onChange={inputHandler("pickupTime")} type="time" value={draft.pickupTime} /></Field>
                 <div className="sm:col-span-2"><Field error={errors.deliveryDate} hint="Optional when the exact delivery date is flexible." label="Expected delivery date"><input className={inputClass} onChange={inputHandler("deliveryDate")} type="date" value={draft.deliveryDate} /></Field></div>
@@ -457,7 +534,7 @@ export const CreateShipmentPage = () => {
               <h2 className="mt-2 text-2xl font-extrabold tracking-[-0.03em] text-movenet-text">Review your shipment</h2>
               <p className="mt-2 text-sm text-movenet-muted">Check every section before publishing the job to the Load Board.</p>
               <div className="mt-7 space-y-4">
-                <ReviewSection icon={<Route className="size-5" />} onEdit={() => setCurrentStep(1)} title="Route"><SummaryRow label="Pickup" value={`${draft.pickupLocation} · ${draft.pickupDate} ${draft.pickupTime}`} /><SummaryRow label="Drop-off" value={draft.dropoffLocation} /><SummaryRow label="Expected delivery" value={draft.deliveryDate} /><SummaryRow label="Additional stops" value={draft.additionalStops.filter(Boolean).join(" → ")} /></ReviewSection>
+                <ReviewSection icon={<Route className="size-5" />} onEdit={() => setCurrentStep(1)} title="Route"><SummaryRow label="Pickup" value={`${fullAddress(draft.pickupAddressLine, draft.pickupCity, draft.pickupState, draft.pickupPincode)} · ${draft.pickupDate} ${draft.pickupTime}`} /><SummaryRow label="Drop-off" value={fullAddress(draft.dropoffAddressLine, draft.dropoffCity, draft.dropoffState, draft.dropoffPincode)} /><SummaryRow label="Expected delivery" value={draft.deliveryDate} /><SummaryRow label="Additional stops" value={draft.additionalStops.filter(Boolean).join(" → ")} /></ReviewSection>
                 <ReviewSection icon={<Box className="size-5" />} onEdit={() => setCurrentStep(2)} title="Cargo"><SummaryRow label="Load type" value={draft.loadType} /><SummaryRow label="Material" value={draft.materialDescription} /><SummaryRow label="Weight" value={`${draft.weight} ${draft.weightUnit}`} /><SummaryRow label="Dimensions" value={dimensions} /><SummaryRow label="Declared value" value={formatDraftMoney(draft.declaredValue)} /><SummaryRow label="Offered job price" value={formatDraftMoney(draft.offeredPrice)} /></ReviewSection>
                 <ReviewSection icon={<Phone className="size-5" />} onEdit={() => setCurrentStep(3)} title="Contact & requirements"><SummaryRow label="Official contact" value={`${draft.officialEmail} · ${draft.officialPhone}`} /><SummaryRow label="Pickup contact" value={[draft.pickupContactName, draft.pickupContactPhone].filter(Boolean).join(" · ")} /><SummaryRow label="Drop-off contact" value={[draft.dropoffContactName, draft.dropoffContactPhone].filter(Boolean).join(" · ")} /><SummaryRow label="Vehicle" value={draft.vehicleRequirement} /><SummaryRow label="Instructions" value={draft.specialRequests} /></ReviewSection>
               </div>
@@ -480,11 +557,10 @@ export const CreateShipmentPage = () => {
         <aside className="space-y-4 xl:sticky xl:top-24 xl:self-start">
           <section className="overflow-hidden rounded-2xl border border-movenet-border bg-white shadow-sm">
             <div className="relative h-52 bg-[#eef1e9]">
-              <div className="absolute inset-0 opacity-70" style={{ backgroundImage: "linear-gradient(35deg, transparent 46%, rgba(120,133,119,.2) 47%, rgba(120,133,119,.2) 48%, transparent 49%), linear-gradient(145deg, transparent 46%, rgba(120,133,119,.16) 47%, rgba(120,133,119,.16) 48%, transparent 49%)", backgroundSize: "62px 62px" }} />
-              <svg className="absolute inset-0 h-full w-full" viewBox="0 0 420 210"><path d="M55 165 C 118 150, 142 92, 216 108 S 310 56, 365 42" fill="none" stroke="white" strokeLinecap="round" strokeWidth="11" /><path d="M55 165 C 118 150, 142 92, 216 108 S 310 56, 365 42" fill="none" stroke="#f15a24" strokeLinecap="round" strokeWidth="5" /><circle cx="55" cy="165" fill="white" r="9" stroke="#168a55" strokeWidth="5" /><circle cx="365" cy="42" fill="white" r="9" stroke="#f15a24" strokeWidth="5" /></svg>
-              <span className="absolute bottom-4 left-4 max-w-[45%] truncate rounded-lg bg-white px-3 py-2 text-xs font-extrabold shadow">{draft.pickupLocation || "Pickup"}</span><span className="absolute right-4 top-4 max-w-[45%] truncate rounded-lg bg-white px-3 py-2 text-xs font-extrabold shadow">{draft.dropoffLocation || "Drop-off"}</span>
+              <DrivingRoutePreview accessToken={accessToken} dropoff={draft.dropoffLatitude && draft.dropoffLongitude ? { latitude: Number(draft.dropoffLatitude), longitude: Number(draft.dropoffLongitude) } : null} pickup={draft.pickupLatitude && draft.pickupLongitude ? { latitude: Number(draft.pickupLatitude), longitude: Number(draft.pickupLongitude) } : null} />
+              <span className="absolute bottom-4 left-4 max-w-[45%] truncate rounded-lg bg-white px-3 py-2 text-xs font-extrabold shadow">{draft.pickupCity || "Pickup"}</span><span className="absolute right-4 top-4 max-w-[45%] truncate rounded-lg bg-white px-3 py-2 text-xs font-extrabold shadow">{draft.dropoffCity || "Drop-off"}</span>
             </div>
-            <div className="p-5"><div className="flex items-center justify-between"><h3 className="text-lg font-extrabold text-movenet-text">Shipment summary</h3><Truck className="size-5 text-movenet-emerald" /></div><dl className="mt-3"><SummaryRow label="Route" value={draft.pickupLocation && draft.dropoffLocation ? `${draft.pickupLocation} → ${draft.dropoffLocation}` : "Not completed"} /><SummaryRow label="Pickup" value={[draft.pickupDate, draft.pickupTime].filter(Boolean).join(" · ")} /><SummaryRow label="Load type" value={draft.loadType} /><SummaryRow label="Material" value={draft.materialDescription} /><SummaryRow label="Weight" value={draft.weight ? `${draft.weight} ${draft.weightUnit}` : "Not provided"} /><SummaryRow label="Dimensions" value={dimensions} /><SummaryRow label="Declared value" value={formatDraftMoney(draft.declaredValue)} /><SummaryRow label="Offered price" value={formatDraftMoney(draft.offeredPrice)} /></dl></div>
+            <div className="p-5"><div className="flex items-center justify-between"><h3 className="text-lg font-extrabold text-movenet-text">Shipment summary</h3><Truck className="size-5 text-movenet-emerald" /></div><dl className="mt-3"><SummaryRow label="Route" value={draft.pickupCity && draft.dropoffCity ? `${draft.pickupCity} → ${draft.dropoffCity}` : "Not completed"} /><SummaryRow label="Pickup" value={[draft.pickupDate, draft.pickupTime].filter(Boolean).join(" · ")} /><SummaryRow label="Load type" value={draft.loadType} /><SummaryRow label="Material" value={draft.materialDescription} /><SummaryRow label="Weight" value={draft.weight ? `${draft.weight} ${draft.weightUnit}` : "Not provided"} /><SummaryRow label="Dimensions" value={dimensions} /><SummaryRow label="Declared value" value={formatDraftMoney(draft.declaredValue)} /><SummaryRow label="Offered price" value={formatDraftMoney(draft.offeredPrice)} /></dl></div>
           </section>
           <div className="flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-xs leading-5 text-blue-900"><ShieldCheck className="mt-0.5 size-4 shrink-0" /><p>This fragment stores drafts and published previews only in your browser. Contact verification and publishing APIs will be connected during backend development.</p></div>
         </aside>

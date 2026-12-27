@@ -8,6 +8,12 @@ export type ShipmentDraft = {
   dropoffContactName: string;
   dropoffContactPhone: string;
   dropoffLocation: string;
+  dropoffPincode: string;
+  dropoffCity: string;
+  dropoffState: string;
+  dropoffAddressLine: string;
+  dropoffLatitude: string;
+  dropoffLongitude: string;
   height: string;
   length: string;
   loadType: string;
@@ -20,6 +26,12 @@ export type ShipmentDraft = {
   pickupContactPhone: string;
   pickupDate: string;
   pickupLocation: string;
+  pickupPincode: string;
+  pickupCity: string;
+  pickupState: string;
+  pickupAddressLine: string;
+  pickupLatitude: string;
+  pickupLongitude: string;
   pickupTime: string;
   specialRequests: string;
   unloadingAssistance: boolean;
@@ -37,6 +49,12 @@ export const emptyShipmentDraft: ShipmentDraft = {
   dropoffContactName: "",
   dropoffContactPhone: "",
   dropoffLocation: "",
+  dropoffPincode: "",
+  dropoffCity: "",
+  dropoffState: "",
+  dropoffAddressLine: "",
+  dropoffLatitude: "",
+  dropoffLongitude: "",
   height: "",
   length: "",
   loadType: "Full Truck Load",
@@ -49,6 +67,12 @@ export const emptyShipmentDraft: ShipmentDraft = {
   pickupContactPhone: "",
   pickupDate: "",
   pickupLocation: "",
+  pickupPincode: "",
+  pickupCity: "",
+  pickupState: "",
+  pickupAddressLine: "",
+  pickupLatitude: "",
+  pickupLongitude: "",
   pickupTime: "",
   specialRequests: "",
   unloadingAssistance: false,

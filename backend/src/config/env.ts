@@ -52,7 +52,7 @@ const environmentSchema = z.object({
   BREVO_API_KEY: z.string().trim().min(1).optional(),
   BREVO_SENDER_EMAIL: z.email().optional(),
   BREVO_SENDER_NAME: z.string().trim().min(1).max(100).optional(),
-  MAPS_PROVIDER: z.enum(["mock", "google"]).default("mock"),
+  MAPS_PROVIDER: z.enum(["mock", "google", "openstreetmap"]).default("openstreetmap"),
   GOOGLE_MAPS_API_KEY: z.string().trim().min(1).optional(),
   ROUTING_CACHE_TTL_SECONDS: z.coerce.number().int().min(60).max(86_400).default(900),
   MATCHING_MAX_PICKUP_DISTANCE_KM: z.coerce.number().positive().max(500).default(100),

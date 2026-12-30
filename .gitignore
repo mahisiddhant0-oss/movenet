@@ -25,8 +25,21 @@ pnpm-debug.log*
 # Operating system files
 .DS_Store
 
-# Private content planning
+# Private content planning and personal working notes
 /LINKEDIN_POST_STRATEGY.md
+/EXPLANATION.md
+/PLANNING.md
+
+# Local editor/agent instructions and generated skill metadata
+**/.agents/
+**/.claude/
+**/.windsurf/
+
+# Local design experiments and generated artifacts
+/raw-layouts/
+/generated_images/
+/output/
+/tmp/
 
 # Local Hallmark visual-audit captures and review records
 /.hallmark/

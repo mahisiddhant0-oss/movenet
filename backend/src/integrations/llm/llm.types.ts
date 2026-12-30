@@ -5,8 +5,15 @@ export type LlmMessage = {
   content: string;
 };
 
+export type LlmToolDefinition = {
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+};
+
 export type LlmCompletionRequest = {
   messages: readonly LlmMessage[];
+  tools?: readonly LlmToolDefinition[];
   maxOutputTokens: number;
   temperature?: number;
   requestId?: string;
@@ -28,12 +35,24 @@ export type LlmUsage = {
 export type LlmCompletionResponse = {
   text: string;
   model: string;
-  finishReason: LlmFinishReason;
+  finishReason: "stop" | "length" | "unknown";
   usage?: LlmUsage;
 };
+
+export type LlmToolCall = {
+  text: "";
+  model: string;
+  finishReason: "tool_call";
+  name: string;
+  input: unknown;
+  usage?: LlmUsage;
+  resume: (output: string) => Promise<LlmCompletionResponse>;
+};
+
+export type LlmTurn = LlmCompletionResponse | LlmToolCall;
 
 export interface LlmProvider {
   complete(
     request: LlmCompletionRequest
-  ): Promise<LlmCompletionResponse>;
+  ): Promise<LlmTurn>;
 }

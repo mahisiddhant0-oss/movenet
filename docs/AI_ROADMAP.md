@@ -204,6 +204,7 @@ limit tool iterations, and reject arbitrary database or network access.
 - dedicated per-user AI quota and provider timeout;
 - Redis cache only for versioned approved-document retrieval;
 - no caching of live booking, offer, or match results in the AI layer;
+- [TODO] add prompt-versioned response caching for stable informational answers with a short TTL; never cache tool-backed live data;
 - lightweight help-versus-live-data routing;
 - role-aware React dashboard chat panel.
 

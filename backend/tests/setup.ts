@@ -9,6 +9,7 @@ if (!testDatabaseUrl) {
 process.env.NODE_ENV = "test";
 process.env.PORT = "4001";
 process.env.FRONTEND_ORIGIN = "http://localhost:5173";
+process.env.MAPS_PROVIDER = "mock";
 process.env.DATABASE_URL = testDatabaseUrl;
 process.env.JWT_ACCESS_TOKEN_SECRET =
   "test-only-authentication-secret-that-is-long-enough-to-validate";

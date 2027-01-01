@@ -29,9 +29,21 @@ MoveNet currently includes a working local frontend and backend foundation with:
 - Idempotent booking transactions with durable shipment events.
 - Redis caching, versioned invalidation, atomic rate limiting, and cache metrics.
 - User notifications and protected administrator oversight endpoints.
-- A role-aware AI chat endpoint for authenticated shippers and agencies.
-- A typed, allowlisted AI tool layer with the first read-only tool implemented for
-  retrieving the authenticated shipper's own loads.
+- A role-aware AI logistics assistant for authenticated shippers and agencies.
+- A responsive frontend chatbot at `/assistant` with conversation support.
+- A provider-independent OpenAI Responses API integration with normalized usage
+  reporting, timeout handling, disabled retries, and server-side credentials.
+- A typed, allowlisted, read-only AI tool layer with role and ownership checks.
+- Authorized tools for loads, bookings, booking details, received offers, and
+  agency availability.
+- A complete RAG pipeline covering Markdown knowledge sources, heading-aware
+  chunking, OpenAI embeddings, PostgreSQL vector storage, cosine-similarity
+  retrieval, audience filtering, source status filtering, and bounded context
+  injection.
+- Redis-backed AI conversation history, response-cache preparation, daily usage
+  quotas, and process-local token/latency observability metrics.
+- Prompt-injection protections, output validation, credential-leak detection,
+  safe tool result projections, and mocked AI/RAG security tests.
 - Frontend dashboard shells and marketplace views for the main user roles.
 
 The project is intended to run locally at present. It should not be treated as a
@@ -47,7 +59,7 @@ React + TypeScript + Vite frontend
                 v
 Express + TypeScript backend
   |        |         |          |
-  |        |         |          +-- OpenAI Responses API adapter
+  |        |         |          +-- OpenAI Responses API and embeddings adapters
   |        |         +------------- Redis cache and rate limits
   |        +----------------------- PostgreSQL / PostGIS
   +-------------------------------- Authentication and authorization
@@ -68,7 +80,7 @@ but resource ownership is always checked on the server.
 | Cache and limits | Redis 8 |
 | Local infrastructure | Docker Compose |
 | Authentication | JWT access tokens, rotating refresh sessions, Argon2id, OAuth adapters |
-| AI | OpenAI SDK and Responses API, provider abstraction, typed tool registry |
+| AI | OpenAI SDK, Responses API, embeddings, RAG, typed tool registry |
 | Testing | Vitest and Supertest |
 
 ## Main product areas
@@ -111,21 +123,78 @@ POST /api/v1/ai/chat
 ```
 
 The endpoint is restricted to authenticated `SHIPPER` and `AGENCY` accounts. The
-request is validated with Zod, protected by a dedicated Redis-backed rate limit, and
-sent through a server-side LLM provider adapter. Provider failures return a safe API
-error rather than leaking configuration or provider details.
+request is validated with Zod, protected by a dedicated Redis-backed rate limit and
+per-user daily quota, and sent through a server-side provider adapter. Provider
+failures return safe API errors rather than leaking configuration or provider
+details.
 
-The AI tool layer is deliberately allowlisted. Tools receive the authenticated
-server-derived user context and are responsible for role and ownership checks. The
-current implementation includes `get_my_loads`, which calls the existing load
-service and cannot be used to retrieve another user's records. The assistant does
-not perform mutations, run arbitrary SQL, make arbitrary network requests, or claim
-to have live GPS data.
+The AI tool layer is deliberately allowlisted. Tools receive server-derived
+authentication context and call existing business services, which perform the final
+ownership checks. The current read-only tools are:
 
-The retrieval and broader read-only tool set will be added only through the same
-controlled boundaries. Until those integrations are present, the AI endpoint should
-be understood as an authenticated assistant foundation rather than a complete
-autonomous logistics operator.
+- `get_my_loads`
+- `get_my_bookings`
+- `get_my_booking_details`
+- `get_my_received_offers`
+- `get_my_availability`
+
+The assistant cannot mutate shipments, offers, bookings, or availability. It cannot
+run arbitrary SQL, make arbitrary network requests, or access unrestricted database
+records.
+
+### RAG architecture
+
+MoveNet uses RAG for stable product and logistics knowledge rather than putting all
+documentation into every prompt. The knowledge sources live in
+`backend/src/modules/ai/knowledge/` and are registered with version, audience,
+content type, and activation status.
+
+```text
+Markdown knowledge sources
+        |
+        v
+Heading-aware chunker
+        |
+        v
+OpenAI text-embedding-3-small
+        |
+        v
+PostgreSQL rag_chunk_embeddings table
+        |
+        v
+Role-filtered candidate retrieval
+        |
+        v
+Cosine similarity and top-K ranking
+        |
+        v
+Bounded, cited reference context for the LLM
+```
+
+RAG context is treated as untrusted reference data. It does not grant permissions,
+override system instructions, or replace backend authorization. The indexing command
+is intentionally separate because it uses embedding API credits:
+
+```bash
+cd backend
+npm run ai:index
+```
+
+### AI security boundaries
+
+- User roles originate from trusted backend authentication, never from the prompt.
+- JWTs, credentials, Aadhaar details, and unnecessary personal data are not sent to
+  the model.
+- Tool definitions are filtered by role before reaching the model.
+- Tool inputs are validated with Zod and ownership is enforced by domain services.
+- Tool outputs expose only safe projections of business data.
+- Retrieved documents are delimited as untrusted reference content.
+- Assistant output is bounded and checked for credential-shaped leakage and invalid
+  control characters.
+- Conversation history is isolated by authenticated user ID and conversation ID.
+- Stable response caching avoids live, user-specific tool results.
+- Observability records latency, token totals, tool usage, cache usage, and RAG usage
+  without storing message content or secrets.
 
 ## Security and data boundaries
 
@@ -183,10 +252,16 @@ To enable the AI endpoint locally, set these values in `backend/.env`:
 OPENAI_ENABLED=true
 OPENAI_API_KEY=your-server-side-key
 OPENAI_MODEL=your-enabled-model
+OPENAI_EMBEDDING_MODEL=text-embedding-3-small
 ```
 
 The key must remain server-side and must never be placed in the frontend environment
 or committed to the repository.
+
+Use `npm run prisma:deploy` for applying committed migrations. The project contains
+manually-managed PostGIS generated columns that are not represented directly in
+`schema.prisma`; running `prisma migrate dev` against an existing database can
+generate destructive drift migrations.
 
 ### Configure and run the frontend
 
@@ -212,6 +287,7 @@ The frontend runs at `http://localhost:5173`.
 | `http://localhost:5173/dashboard/shipper` | Shipper workspace |
 | `http://localhost:5173/dashboard/agency` | Agency workspace |
 | `http://localhost:5173/dashboard/admin` | Administrator workspace |
+| `http://localhost:5173/assistant` | Authenticated AI assistant |
 | `http://localhost:4000/api/v1/health` | API health check |
 | `http://localhost:4000/api/v1/health/dependencies` | PostgreSQL and Redis health check |
 | `http://localhost:4000/api/v1/health/cache` | Cache metrics |
@@ -256,7 +332,9 @@ The backend contains focused unit tests and integration suites for authenticatio
 marketplace resources, geospatial behavior, matching, bookings, caching, rate
 limiting, notifications, administration, reliability boundaries, and the AI module.
 Integration tests use a separate `movenet_test` database. They must not point test
-cleanup at the development database.
+cleanup at the development database. The current AI/RAG suite contains focused tests
+for provider abstraction, chunking, ingestion, indexing, retrieval, tool security,
+guardrails, orchestration, observability, caching, quotas, and conversation history.
 
 ## Repository layout
 

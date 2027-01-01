@@ -8,6 +8,7 @@ import {
   Plus,
   Search,
   Settings,
+  Sparkles,
   Truck,
   UsersRound,
   Gavel,
@@ -77,6 +78,8 @@ const WorkspaceNavigation = ({ items, onNavigate }: WorkspaceNavigationProps) =>
         <ClipboardList aria-hidden="true" className="size-5" />
         Load Board
       </NavLink>
+
+      <WorkspaceLink Icon={Sparkles} label="AI assistant" onNavigate={onNavigate} to="/assistant" />
 
       {!isAgencyWorkspace ? (
         <NavLink

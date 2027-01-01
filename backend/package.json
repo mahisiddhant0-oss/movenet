@@ -16,6 +16,8 @@
     "prisma:deploy": "prisma migrate deploy",
     "prisma:test:deploy": "prisma migrate deploy --config prisma-test.config.ts",
     "admin:promote": "tsx scripts/promote-admin.ts",
+    "ai:ingest": "tsx scripts/ingest-ai-knowledge.ts",
+    "ai:index": "tsx scripts/index-ai-knowledge.ts",
     "test": "vitest run",
     "test:prepare": "tsx tests/prepare-test-database.ts && npm run prisma:test:deploy && npm run prisma:generate",
     "test:auth": "npm run test:prepare && vitest run tests/auth.integration.test.ts",

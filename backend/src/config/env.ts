@@ -70,7 +70,10 @@ const environmentSchema = z.object({
   RATE_LIMIT_API_MAX: z.coerce.number().int().min(10).max(100_000).default(300),
   RATE_LIMIT_API_WINDOW_SECONDS: z.coerce.number().int().min(10).max(3_600).default(60),
   AI_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(10_000).default(20),
-  AI_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().min(60).max(86_400).default(3_600)
+  AI_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().min(60).max(86_400).default(3_600),
+  AI_CONVERSATION_TTL_SECONDS: z.coerce.number().int().min(300).max(604_800).default(86_400),
+  AI_RESPONSE_CACHE_TTL_SECONDS: z.coerce.number().int().min(60).max(86_400).default(3_600),
+  AI_DAILY_REQUEST_LIMIT: z.coerce.number().int().min(1).max(100_000).default(100)
 });
 
 const parsedEnvironment = environmentSchema.safeParse(process.env);

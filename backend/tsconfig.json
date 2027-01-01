@@ -20,6 +20,6 @@
     "sourceMap": true,
     "types": ["node"]
   },
-  "include": ["src/**/*.ts", "tests/ai.bookings.tool.test.ts"],
+  "include": ["src/**/*.ts", "tests/ai.bookings.tool.test.ts", "tests/ai.rag.chunker.test.ts"],
   "exclude": ["node_modules", "dist", "tests"]
 }

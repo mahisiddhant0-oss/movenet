@@ -1,13 +1,18 @@
 import type { RagSourceMetadata } from "./rag.types.js";
 
-export const MOVENET_RAG_SOURCES: readonly RagSourceMetadata[] = [
+export type RagRegisteredSource = RagSourceMetadata & {
+  documentPath: string;
+};
+
+export const MOVENET_RAG_SOURCES: readonly RagRegisteredSource[] = [
   {
     sourceId: "shipper-guide",
     version: 1,
     title: "MoveNet Shipper Guide",
     audience: "SHIPPER",
     contentType: "HELP",
-    status: "DRAFT"
+    status: "ACTIVE",
+    documentPath: "shipper-guide.md"
   },
   {
     sourceId: "agency-guide",
@@ -15,7 +20,8 @@ export const MOVENET_RAG_SOURCES: readonly RagSourceMetadata[] = [
     title: "MoveNet Truck Agency Guide",
     audience: "AGENCY",
     contentType: "HELP",
-    status: "DRAFT"
+    status: "ACTIVE",
+    documentPath: "agency-guide.md"
   },
   {
     sourceId: "booking-guide",
@@ -23,7 +29,8 @@ export const MOVENET_RAG_SOURCES: readonly RagSourceMetadata[] = [
     title: "MoveNet Booking Guide",
     audience: "ALL",
     contentType: "WORKFLOW",
-    status: "DRAFT"
+    status: "ACTIVE",
+    documentPath: "booking-guide.md"
   },
   {
     sourceId: "logistics-glossary",
@@ -31,7 +38,8 @@ export const MOVENET_RAG_SOURCES: readonly RagSourceMetadata[] = [
     title: "MoveNet Logistics Glossary",
     audience: "ALL",
     contentType: "GLOSSARY",
-    status: "DRAFT"
+    status: "ACTIVE",
+    documentPath: "logistics-glossary.md"
   },
   {
     sourceId: "assistant-safety",
@@ -39,18 +47,19 @@ export const MOVENET_RAG_SOURCES: readonly RagSourceMetadata[] = [
     title: "MoveNet Assistant Safety Rules",
     audience: "ALL",
     contentType: "POLICY",
-    status: "DRAFT"
+    status: "ACTIVE",
+    documentPath: "assistant-safety.md"
   }
 ];
 
 export const getRagSourceById = (
   sourceId: string
-): RagSourceMetadata | undefined =>
+): RagRegisteredSource | undefined =>
   MOVENET_RAG_SOURCES.find(
     (source) => source.sourceId === sourceId
   );
 
-export const getActiveRagSources = (): readonly RagSourceMetadata[] =>
+export const getActiveRagSources = (): readonly RagRegisteredSource[] =>
   MOVENET_RAG_SOURCES.filter(
     (source) => source.status === "ACTIVE"
   );

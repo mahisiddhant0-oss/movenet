@@ -26,7 +26,12 @@ export const createChatController = (resolveAiService: AiServiceResolver) =>
 
       const input = parseAiChat(request.body);
       const context = toAiUserContext(authenticatedUser);
-      const completion = await resolveAiService().chat(input.message, context);
+      const completion = await resolveAiService().chat(
+        input.message,
+        context,
+        undefined,
+        input.conversationId
+      );
 
       response.status(200).json({
         success: true,

@@ -8,14 +8,24 @@ const chatSchema = z
       .string()
       .trim()
       .min(1, "Message cannot be empty.")
-      .max(2_000, "Message cannot exceed 2,000 characters.")
+      .max(2_000, "Message cannot exceed 2,000 characters."),
+    conversationId: z.string().uuid().optional()
   })
   .strict();
 
-export const parseAiChat = (value: unknown): { message: string } => {
+export const parseAiChat = (
+  value: unknown
+): { message: string; conversationId?: string } => {
   const result = chatSchema.safeParse(value);
 
-  if (result.success) return result.data;
+  if (result.success) {
+    return {
+      message: result.data.message,
+      ...(result.data.conversationId
+        ? { conversationId: result.data.conversationId }
+        : {})
+    };
+  }
 
   const details: Record<string, string[]> = {};
   for (const issue of result.error.issues) {

@@ -1,65 +1,74 @@
-import type { RagSourceMetadata } from "./rag.types.js";
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 
-export type RagRegisteredSource = RagSourceMetadata & {
-  documentPath: string;
+import {
+  MOVENET_RAG_SOURCES,
+  getRagSourceById
+} from "./rag.source-registry.js";
+import type {
+  RagDocument,
+  RagSourceMetadata
+} from "./rag.types.js";
+
+const knowledgeDirectoryUrl = new URL(
+  "../knowledge/",
+  import.meta.url
+);
+
+const toSourceMetadata = (
+  source: typeof MOVENET_RAG_SOURCES[number]
+): RagSourceMetadata => ({
+  sourceId: source.sourceId,
+  version: source.version,
+  title: source.title,
+  audience: source.audience,
+  contentType: source.contentType,
+  status: source.status
+});
+
+export const loadRagDocument = async (
+  sourceId: string
+): Promise<RagDocument> => {
+  const source = getRagSourceById(sourceId);
+
+  if (!source) {
+    throw new Error(
+      `RAG source "${sourceId}" is not registered.`
+    );
+  }
+
+  const documentUrl = new URL(
+    source.documentPath,
+    knowledgeDirectoryUrl
+  );
+
+  try {
+    const content = await readFile(
+      fileURLToPath(documentUrl),
+      "utf8"
+    );
+
+    return {
+      metadata: toSourceMetadata(source),
+      content
+    };
+  } catch {
+    throw new Error(
+      `Unable to load RAG source "${sourceId}".`
+    );
+  }
 };
 
-export const MOVENET_RAG_SOURCES: readonly RagRegisteredSource[] = [
-  {
-    sourceId: "shipper-guide",
-    version: 1,
-    title: "MoveNet Shipper Guide",
-    audience: "SHIPPER",
-    contentType: "HELP",
-    status: "DRAFT",
-    documentPath: "shipper-guide.md"
-  },
-  {
-    sourceId: "agency-guide",
-    version: 1,
-    title: "MoveNet Truck Agency Guide",
-    audience: "AGENCY",
-    contentType: "HELP",
-    status: "DRAFT",
-    documentPath: "agency-guide.md"
-  },
-  {
-    sourceId: "booking-guide",
-    version: 1,
-    title: "MoveNet Booking Guide",
-    audience: "ALL",
-    contentType: "WORKFLOW",
-    status: "DRAFT",
-    documentPath: "booking-guide.md"
-  },
-  {
-    sourceId: "logistics-glossary",
-    version: 1,
-    title: "MoveNet Logistics Glossary",
-    audience: "ALL",
-    contentType: "GLOSSARY",
-    status: "DRAFT",
-    documentPath: "logistics-glossary.md"
-  },
-  {
-    sourceId: "assistant-safety",
-    version: 1,
-    title: "MoveNet Assistant Safety Rules",
-    audience: "ALL",
-    contentType: "POLICY",
-    status: "DRAFT",
-    documentPath: "assistant-safety.md"
+export const loadAllRagDocuments = async (): Promise<
+  readonly RagDocument[]
+> => {
+  const documents: RagDocument[] = [];
+
+  for (const source of MOVENET_RAG_SOURCES) {
+    documents.push(
+      await loadRagDocument(source.sourceId)
+    );
   }
-];
 
-export const getRagSourceById = (
-  sourceId: string
-): RagRegisteredSource | undefined =>
-  MOVENET_RAG_SOURCES.find(
-    (source) => source.sourceId === sourceId
-  );
-
-export const getActiveRagSources = (): readonly RagRegisteredSource[] =>
-  MOVENET_RAG_SOURCES.filter(
-    (source) => source.status === "ACTIVE"
-  );
+  return documents;
+};

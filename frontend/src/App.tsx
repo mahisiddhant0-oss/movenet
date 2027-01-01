@@ -8,6 +8,7 @@ import {
 import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router";
 
 import { ProtectedRoute } from "./features/auth/ProtectedRoute";
+import { AiAssistantPage } from "./pages/AiAssistantPage";
 import { DashboardPreviewPage } from "./pages/DashboardPreviewPage";
 import { MarketingFooter } from "./components/layout/MarketingFooter";
 import { MarketingHeader } from "./components/layout/MarketingHeader";
@@ -389,6 +390,9 @@ const App = () => {
             element={<WorkspaceProfilePage role="agency" />}
             path="/dashboard/agency/profile"
           />
+        </Route>
+        <Route element={<ProtectedRoute allowedRoles={["SHIPPER", "AGENCY"]} />}>
+          <Route element={<AiAssistantPage />} path="/assistant" />
         </Route>
         <Route element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
           <Route

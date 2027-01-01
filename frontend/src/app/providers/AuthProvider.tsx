@@ -28,6 +28,7 @@ type AuthContextValue = {
   login: (request: LoginRequest) => Promise<AuthenticationResponse>;
   logout: () => Promise<void>;
   register: (request: RegistrationRequest) => Promise<AuthenticationResponse>;
+  restoreAuthentication: () => Promise<AuthenticationResponse>;
   user: AuthUser | null;
 };
 
@@ -102,6 +103,12 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     [applyAuthentication]
   );
 
+  const restoreAuthentication = useCallback(
+    async (): Promise<AuthenticationResponse> =>
+      applyAuthentication(await restoreSession()),
+    [applyAuthentication]
+  );
+
   const logout = useCallback(async (): Promise<void> => {
     await logoutSession();
     clearAuthentication();
@@ -114,9 +121,18 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       login,
       logout,
       register,
+      restoreAuthentication,
       user
     }),
-    [accessToken, isSessionLoading, login, logout, register, user]
+    [
+      accessToken,
+      isSessionLoading,
+      login,
+      logout,
+      register,
+      restoreAuthentication,
+      user
+    ]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
